@@ -147,6 +147,7 @@ export function DrawStudioView() {
 	const updatePlacedStamp = useSoraStore((s) => s.updatePlacedStamp);
 	const removePlacedStamp = useSoraStore((s) => s.removePlacedStamp);
 	const bringPlacedStampToFront = useSoraStore((s) => s.bringPlacedStampToFront);
+	const pushCanvasHistory = useSoraStore((s) => s.pushCanvasHistory);
 	const undo = useSoraStore((s) => s.undo);
 	const redo = useSoraStore((s) => s.redo);
 	const clearCanvas = useSoraStore((s) => s.clearCanvas);
@@ -198,20 +199,34 @@ export function DrawStudioView() {
 		[appendStrokePoint, studioMode]
 	);
 
-	const { cameraStatus, handGesture, errorMessage, startCamera, stopCamera } = useHandTracker({
-		videoRef,
-		overlayCanvasRef,
-		stageSize,
-		mirror: settings.mirrorCamera,
-		showSkeleton: settings.showHandSkeleton,
-		smoothing: settings.smoothing,
-		tool,
-		color,
-		strokeWidth,
-		onStrokeStart: handleAirStrokeStart,
-		onStrokeMove: handleAirStrokeMove,
-		onStrokeEnd: endStroke,
-	});
+	const handleStampTransformLive = useCallback(
+		(id: string, patch: { x?: number; y?: number; scaleX?: number; scaleY?: number }) => {
+			updatePlacedStamp(id, patch, false);
+		},
+		[updatePlacedStamp]
+	);
+
+	const { cameraStatus, handGesture, liveScalePercent, errorMessage, startCamera, stopCamera } =
+		useHandTracker({
+			videoRef,
+			overlayCanvasRef,
+			stageSize,
+			mode: studioMode,
+			mirror: settings.mirrorCamera,
+			showSkeleton: settings.showHandSkeleton,
+			smoothing: settings.smoothing,
+			tool,
+			color,
+			strokeWidth,
+			placedStamps,
+			selectedStampId,
+			onStrokeStart: handleAirStrokeStart,
+			onStrokeMove: handleAirStrokeMove,
+			onStrokeEnd: endStroke,
+			onSelectStamp: selectPlacedStamp,
+			onStampGestureStart: pushCanvasHistory,
+			onStampTransformLive: handleStampTransformLive,
+		});
 
 	// ステージサイズ追従
 	useEffect(() => {
@@ -516,10 +531,39 @@ export function DrawStudioView() {
 				<div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
 					<div>
 						{studioMode === "stamp" ? (
-							<Badge variant="sky" className="bg-white/90 text-sky-700 shadow-xs backdrop-blur">
-								<Sticker className="h-3 w-3" />
-								スタンプ編集（移動・回転・拡縮）
-							</Badge>
+							cameraStatus === "active" ? (
+								handGesture === "stamp-move" ? (
+									<Badge variant="emerald" className="bg-emerald-500 text-white shadow-sm">
+										<Hand className="h-3 w-3" />
+										つまんでスタンプ移動中
+									</Badge>
+								) : handGesture === "stamp-scale-two-hand" ? (
+									<Badge variant="sky" className="bg-sky-500 text-white shadow-sm">
+										<Sparkles className="h-3 w-3" />
+										両手で拡大・縮小中 {liveScalePercent ? `(${liveScalePercent}%)` : ""}
+									</Badge>
+								) : handGesture === "stamp-scale-one-hand" ? (
+									<Badge variant="sky" className="bg-violet-500 text-white shadow-sm">
+										<Sparkles className="h-3 w-3" />
+										ピース上下で拡大・縮小中 {liveScalePercent ? `(${liveScalePercent}%)` : ""}
+									</Badge>
+								) : placedStamps.length === 0 ? (
+									<Badge variant="secondary" className="bg-white/90 text-slate-600 shadow-xs backdrop-blur">
+										<Sticker className="h-3 w-3 text-sky-500" />
+										下のスタンプをタップして配置
+									</Badge>
+								) : (
+									<Badge variant="sky" className="bg-white/90 text-sky-700 shadow-xs backdrop-blur">
+										<Hand className="h-3 w-3" />
+										つまんで移動 / 両手つまみ・ピース上下で拡縮
+									</Badge>
+								)
+							) : (
+								<Badge variant="sky" className="bg-white/90 text-sky-700 shadow-xs backdrop-blur">
+									<Sticker className="h-3 w-3" />
+									スタンプ編集（カメラONで手操作も可）
+								</Badge>
+							)
 						) : cameraStatus === "active" ? (
 							handGesture === "drawing" ? (
 								<Badge variant="sky" className="bg-sky-500 text-white shadow-sm">

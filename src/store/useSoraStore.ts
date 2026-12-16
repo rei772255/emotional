@@ -147,6 +147,7 @@ interface SoraState {
 	) => void;
 	removePlacedStamp: (id: string) => void;
 	bringPlacedStampToFront: (id: string) => void;
+	pushCanvasHistory: () => void;
 
 	undo: () => void;
 	redo: () => void;
@@ -380,6 +381,14 @@ export const useSoraStore = create<SoraState>()(
 					undoStack: [...state.undoStack, makeSnapshot(state)].slice(-MAX_HISTORY),
 					redoStack: [],
 					placedStamps: [...others, target],
+				});
+			},
+
+			pushCanvasHistory: () => {
+				const state = get();
+				set({
+					undoStack: [...state.undoStack, makeSnapshot(state)].slice(-MAX_HISTORY),
+					redoStack: [],
 				});
 			},
 
