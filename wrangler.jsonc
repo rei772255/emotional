@@ -11,8 +11,8 @@
 		"global_fetch_strictly_public"
 	],
 	"assets": {
-		// The path to the directory containing the `index.html` file to be served at `/`
-		"directory": "./public"
+		// The path to the directory containing the Vite build output served at `/`
+		"directory": "./dist"
 	},
 	"observability": {
 		"enabled": true

@@ -7,9 +7,7 @@
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "build:client": "node scripts/sync-presets.mjs && tsc -p tsconfig.client.json",
-    "watch:client": "node scripts/sync-presets.mjs && tsc -p tsconfig.client.json --watch",
-    "deploy": "wrangler deploy",
+    "deploy": "npm run build && wrangler deploy",
     "start": "vite",
     "test": "vitest",
     "cf-typegen": "wrangler types"
