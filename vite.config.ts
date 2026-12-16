@@ -10,6 +10,10 @@ export default defineConfig({
 			"@": path.resolve(__dirname, "./src"),
 		},
 	},
+	server: {
+		// `npm run dev` のときは、別ターミナルの `npm run dev:api` に API を中継する
+		proxy: { "/api": "http://localhost:8787" },
+	},
 	build: {
 		outDir: "dist",
 		emptyOutDir: true,

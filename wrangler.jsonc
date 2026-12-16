@@ -20,7 +20,15 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	// 落書きスタンプの保存先
+	"d1_databases": [{ "binding": "DB", "database_name": "sora-drops", "migrations_dir": "migrations" }],
+	// 線画のスタイル変換 (Workers AI)
+	"ai": { "binding": "AI" },
+	"ratelimits": [
+		{ "name": "STYLIZE_LIMIT", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
+		{ "name": "DROP_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+	]
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

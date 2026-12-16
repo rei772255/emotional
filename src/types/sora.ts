@@ -1,4 +1,4 @@
-export type AppTab = "home" | "studio" | "profile";
+export type AppTab = "drop" | "map" | "home" | "studio" | "profile";
 
 export type StudioMode = "draw" | "stamp";
 

@@ -1,13 +1,17 @@
-import { Cloud, Home, Sparkles, User } from "lucide-react";
+import { Cloud, Home, Map as MapIcon, Pencil, Sparkles, User } from "lucide-react";
 import { DrawStudioView } from "@/components/DrawStudioView";
+import { DropView } from "@/components/DropView";
 import { HomeView } from "@/components/HomeView";
+import { MapView } from "@/components/MapView";
 import { ProfileView } from "@/components/ProfileView";
 import { useSoraStore } from "@/store/useSoraStore";
 import type { AppTab } from "@/types/sora";
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof Home }> = [
+	{ id: "drop", label: "落書き", icon: Pencil },
+	{ id: "map", label: "地図", icon: MapIcon },
+	{ id: "studio", label: "空中描画", icon: Sparkles },
 	{ id: "home", label: "ホーム", icon: Home },
-	{ id: "studio", label: "描く", icon: Sparkles },
 	{ id: "profile", label: "設定", icon: User },
 ];
 
@@ -32,6 +36,8 @@ export function App() {
 
 			{/* メインコンテンツ */}
 			<main className="min-h-0 flex-1 overflow-y-auto">
+				{activeTab === "drop" && <DropView />}
+				{activeTab === "map" && <MapView />}
 				{activeTab === "home" && <HomeView />}
 				{activeTab === "studio" && <DrawStudioView />}
 				{activeTab === "profile" && <ProfileView />}
@@ -42,7 +48,7 @@ export function App() {
 				aria-label="メインナビゲーション"
 				className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
 			>
-				<div className="mx-auto grid h-15 max-w-xl grid-cols-3">
+				<div className="mx-auto grid h-15 max-w-xl grid-cols-5">
 					{NAV_ITEMS.map(({ id, label, icon: Icon }) => {
 						const active = activeTab === id;
 						return (

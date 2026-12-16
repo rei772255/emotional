@@ -5,6 +5,7 @@ import {
 	loadCustomStampsFromDb,
 	saveCustomStampToDb,
 } from "@/lib/soraDb";
+import type { StyleId, Visibility } from "@/shared/drops";
 import type {
 	AppSettings,
 	AppTab,
@@ -99,6 +100,14 @@ interface SoraState {
 	studioMode: StudioMode;
 	setStudioMode: (mode: StudioMode) => void;
 
+	// 落書きドロップの前回の選択 (persisted)
+	dropStyle: StyleId;
+	dropVisibility: Visibility;
+	friendCode: string;
+	setDropPrefs: (
+		patch: Partial<Pick<SoraState, "dropStyle" | "dropVisibility" | "friendCode">>
+	) => void;
+
 	// Local Profile & Settings (persisted to localStorage)
 	profile: LocalProfile;
 	updateProfile: (patch: Partial<LocalProfile>) => void;
@@ -164,7 +173,7 @@ function makeSnapshot(state: Pick<SoraState, "strokes" | "placedStamps">): Canva
 export const useSoraStore = create<SoraState>()(
 	persist(
 		(set, get) => ({
-			activeTab: "home",
+			activeTab: "drop",
 			setActiveTab: (activeTab) => set({ activeTab }),
 			studioMode: "draw",
 			setStudioMode: (studioMode) =>
@@ -172,6 +181,11 @@ export const useSoraStore = create<SoraState>()(
 					studioMode,
 					selectedStampId: studioMode === "draw" ? null : state.selectedStampId,
 				})),
+
+			dropStyle: "yurukawa",
+			dropVisibility: "public",
+			friendCode: "",
+			setDropPrefs: (patch) => set(patch),
 
 			profile: DEFAULT_PROFILE,
 			updateProfile: (patch) =>
@@ -440,6 +454,9 @@ export const useSoraStore = create<SoraState>()(
 			name: "sora-app-storage-v1",
 			storage: createJSONStorage(() => localStorage),
 			partialize: (state) => ({
+				dropStyle: state.dropStyle,
+				dropVisibility: state.dropVisibility,
+				friendCode: state.friendCode,
 				profile: state.profile,
 				settings: state.settings,
 				posts: state.posts,

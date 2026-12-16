@@ -15,5 +15,5 @@
 			"@/*": ["./src/*"]
 		}
 	},
-	"include": ["src/vite-env.d.ts", "src/main.tsx", "src/App.tsx", "src/components", "src/store", "src/lib", "src/types", "src/hooks", "src/pages", "src/index.css"]
+	"include": ["src/vite-env.d.ts", "src/main.tsx", "src/App.tsx", "src/components", "src/store", "src/lib", "src/types", "src/shared", "src/hooks", "src/pages", "src/index.css"]
 }

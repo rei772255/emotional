@@ -61,3 +61,17 @@ typescript,
 ### その他開発に使用したツール・サービス
 github,figma,figjam,Ibispaint 
 Vscode,Antigravity,IDE,Claude,Gemini
+
+## 開発の始め方
+
+```
+npm install
+npm run dev:api   # http://localhost:8787 （APIと画面。ログイン不要、AI変換は簡易版になる）
+npm run dev:ai    # AI変換も試すとき（要 npx wrangler login）
+npm run dev       # 画面を直しながら開発するときは別ターミナルでこちらも
+npm test
+```
+
+- AI変換（Workers AI）は `npx wrangler login` が必要で、利用量に応じて課金されます。使えないときは白フチの簡易スタンプになります。
+- スマホで位置情報やカメラを使うには HTTPS が必要です。
+- 公開するときは `npm run deploy` の後に `npm run db:migrate:remote` を実行します。
