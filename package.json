@@ -3,9 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "deploy": "wrangler deploy",
-    "dev": "wrangler dev",
-    "start": "wrangler dev",
+    "build:client": "tsc -p tsconfig.client.json",
+    "watch:client": "tsc -p tsconfig.client.json --watch",
+    "deploy": "npm run build:client && wrangler deploy",
+    "dev": "npm run build:client && wrangler dev",
+    "start": "npm run build:client && wrangler dev",
     "test": "vitest",
     "cf-typegen": "wrangler types"
   },

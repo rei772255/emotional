@@ -1,32 +1,82 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Hello, World!</title>
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<title>スタンプ</title>
+		<link rel="stylesheet" href="./style.css" />
 	</head>
 	<body>
-		<h1 id="heading"></h1>
-		<p>This page comes from a static asset stored at `public/index.html` as configured in `wrangler.jsonc`.</p>
-		<button id="button" type="button">Fetch a random UUID</button>
-		<output id="random" for="button"></output>
-		<script>
-			fetch('/message')
-				.then((resp) => resp.text())
-				.then((text) => {
-					const h1 = document.getElementById('heading');
-					h1.textContent = text;
-				});
+		<main class="app">
+			<section class="stage-area">
+				<div id="frame" class="frame" role="region" aria-label="スタンプを貼る枠">
+					<p id="empty-hint" class="empty-hint">タップしてスタンプを貼る</p>
+				</div>
+			</section>
 
-			const button = document.getElementById("button");
-			button.addEventListener("click", () => {
-				fetch('/random')
-					.then((resp) => resp.text())
-					.then((text) => {
-						const random = document.getElementById('random');
-						random.textContent = text;
-					});
-			});
-		</script>
+			<section class="stamp-box" aria-label="スタンプ選択">
+				<div class="tab-switch" role="tablist" aria-label="スタンプの種類を切り替え">
+					<button
+						id="tab-preset"
+						class="tab-btn active"
+						type="button"
+						role="tab"
+						aria-selected="true"
+						aria-controls="panel-preset"
+					>
+						プリセット
+					</button>
+					<button
+						id="tab-custom"
+						class="tab-btn"
+						type="button"
+						role="tab"
+						aria-selected="false"
+						aria-controls="panel-custom"
+					>
+						手書き
+					</button>
+				</div>
+
+				<div class="stamp-box-body">
+					<div
+						id="panel-preset"
+						class="stamp-grid"
+						role="tabpanel"
+						aria-labelledby="tab-preset"
+					></div>
+
+					<div
+						id="panel-custom"
+						class="stamp-grid"
+						role="tabpanel"
+						aria-labelledby="tab-custom"
+						hidden
+					></div>
+				</div>
+			</section>
+		</main>
+
+		<div id="draw-modal" class="draw-modal" hidden>
+			<div class="draw-sheet" role="dialog" aria-modal="true" aria-label="手書きスタンプ作成">
+				<div class="draw-header">
+					<span class="draw-title">手書きスタンプ</span>
+					<button id="close-draw-btn" class="close-btn" type="button" aria-label="閉じる">
+						×
+					</button>
+				</div>
+				<div class="draw-canvas-wrap">
+					<canvas id="draw-canvas" class="draw-canvas"></canvas>
+				</div>
+				<button id="create-stamp-btn" class="create-btn" type="button" disabled>
+					スタンプにする
+				</button>
+			</div>
+		</div>
+
+		<script src="./app.js"></script>
 	</body>
 </html>
