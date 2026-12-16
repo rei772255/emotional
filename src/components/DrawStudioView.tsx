@@ -1,6 +1,6 @@
 import type Konva from "konva";
 import {
-	Brush,
+	Aperture,
 	Camera,
 	CameraOff,
 	Check,
@@ -9,7 +9,6 @@ import {
 	EyeOff,
 	FlipHorizontal2,
 	Hand,
-	Highlighter,
 	Loader2,
 	Moon,
 	PenTool,
@@ -20,10 +19,12 @@ import {
 	Sun,
 	Trash2,
 	Undo2,
+	X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Layer, Line, Stage, Transformer } from "react-konva";
 import { CanvasStampNode } from "@/components/CanvasStampNode";
+import { type CapturedPhotoResult, PhotoPreviewModal } from "@/components/PhotoPreviewModal";
 import { StampCreatorModal } from "@/components/StampCreatorModal";
 import { StampPalette } from "@/components/StampPalette";
 import { Badge } from "@/components/ui/badge";
@@ -45,9 +46,6 @@ const COLOR_PALETTE = [
 
 const BRUSH_TOOLS: Array<{ id: BrushTool; label: string; icon: typeof PenTool }> = [
 	{ id: "pen", label: "ペン", icon: PenTool },
-	{ id: "neon", label: "ネオン", icon: Sparkles },
-	{ id: "marker", label: "マーカー", icon: Highlighter },
-	{ id: "chalk", label: "クレヨン", icon: Brush },
 	{ id: "eraser", label: "消しゴム", icon: Eraser },
 ];
 
@@ -66,37 +64,6 @@ function getLineProps(line: StrokeLine) {
 			globalCompositeOperation: "destination-out" as const,
 		};
 	}
-	if (line.tool === "marker") {
-		return {
-			stroke: line.color,
-			strokeWidth: line.strokeWidth * 1.6,
-			opacity: 0.42,
-			globalCompositeOperation: "source-over" as const,
-		};
-	}
-	if (line.tool === "neon") {
-		return {
-			stroke: line.color,
-			strokeWidth: line.strokeWidth,
-			opacity: 0.95,
-			shadowColor: line.color,
-			shadowBlur: Math.max(12, line.strokeWidth * 1.6),
-			shadowOpacity: 0.9,
-			globalCompositeOperation: "source-over" as const,
-		};
-	}
-	if (line.tool === "chalk") {
-		return {
-			stroke: line.color,
-			strokeWidth: line.strokeWidth * 1.25,
-			opacity: 0.78,
-			dash: [line.strokeWidth * 0.4, line.strokeWidth * 0.18],
-			shadowColor: line.color,
-			shadowBlur: 3,
-			shadowOpacity: 0.35,
-			globalCompositeOperation: "source-over" as const,
-		};
-	}
 	return {
 		stroke: line.color,
 		strokeWidth: line.strokeWidth,
@@ -105,9 +72,35 @@ function getLineProps(line: StrokeLine) {
 	};
 }
 
+function drawCoverMedia(
+	ctx: CanvasRenderingContext2D,
+	media: CanvasImageSource,
+	mediaW: number,
+	mediaH: number,
+	outW: number,
+	outH: number,
+	mirror: boolean
+) {
+	if (mediaW <= 0 || mediaH <= 0) return;
+	const coverScale = Math.max(outW / mediaW, outH / mediaH);
+	const drawW = mediaW * coverScale;
+	const drawH = mediaH * coverScale;
+	const offsetX = (outW - drawW) / 2;
+	const offsetY = (outH - drawH) / 2;
+
+	ctx.save();
+	if (mirror) {
+		ctx.translate(outW, 0);
+		ctx.scale(-1, 1);
+	}
+	ctx.drawImage(media, offsetX, offsetY, drawW, drawH);
+	ctx.restore();
+}
+
 export function DrawStudioView() {
 	const stageContainerRef = useRef<HTMLDivElement | null>(null);
 	const videoRef = useRef<HTMLVideoElement | null>(null);
+	const photoBgImgRef = useRef<HTMLImageElement | null>(null);
 	const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const konvaStageRef = useRef<Konva.Stage | null>(null);
 	const transformerRef = useRef<Konva.Transformer | null>(null);
@@ -116,6 +109,9 @@ export function DrawStudioView() {
 	const [stageSize, setStageSize] = useState({ width: 360, height: 420 });
 	const [postedNotice, setPostedNotice] = useState(false);
 	const [creatorOpen, setCreatorOpen] = useState(false);
+	const [photoBackgroundUrl, setPhotoBackgroundUrl] = useState<string | null>(null);
+	const [capturedPhoto, setCapturedPhoto] = useState<CapturedPhotoResult | null>(null);
+	const [flashActive, setFlashActive] = useState(false);
 	const isPointerDrawingRef = useRef(false);
 
 	const studioMode = useSoraStore((s) => s.studioMode);
@@ -289,13 +285,80 @@ export function DrawStudioView() {
 		handlePickStamp(created);
 	};
 
-	const hasContent = strokes.length > 0 || placedStamps.length > 0;
+	const hasContent = strokes.length > 0 || placedStamps.length > 0 || photoBackgroundUrl !== null;
 
-	// 現在のキャンバスをローカルフィードへ飾る（選択枠は写り込まないように一時非表示）
-	const handlePostToLocalFeed = () => {
+	// 現在の画面（カメラ映像 or 背景写真 or 単色背景 + 描画 + スタンプ）を合成して Data URL を生成
+	const buildCompositeCanvas = useCallback((): {
+		compositeCanvas: HTMLCanvasElement;
+		rawCameraPhotoUrl: string | null;
+	} | null => {
 		const stage = konvaStageRef.current;
-		if (!stage || !hasContent) return;
+		if (!stage) return null;
 
+		const pixelRatio = 2;
+		const outW = stageSize.width * pixelRatio;
+		const outH = stageSize.height * pixelRatio;
+
+		const compositeCanvas = document.createElement("canvas");
+		compositeCanvas.width = outW;
+		compositeCanvas.height = outH;
+		const ctx = compositeCanvas.getContext("2d");
+		if (!ctx) return null;
+
+		// ベース背景塗りつぶし
+		ctx.fillStyle = settings.canvasBackdrop === "night" ? "#0f172a" : "#ffffff";
+		ctx.fillRect(0, 0, outW, outH);
+
+		let rawCameraPhotoUrl: string | null = null;
+		const video = videoRef.current;
+		const canDrawVideo =
+			cameraStatus === "active" &&
+			settings.canvasBackdrop === "camera" &&
+			video !== null &&
+			video.readyState >= 2 &&
+			video.videoWidth > 0;
+
+		if (canDrawVideo && video) {
+			drawCoverMedia(
+				ctx,
+				video,
+				video.videoWidth,
+				video.videoHeight,
+				outW,
+				outH,
+				settings.mirrorCamera
+			);
+			// 背景デコ用の生カメラ写真も同時にキャプチャ
+			const rawCanvas = document.createElement("canvas");
+			rawCanvas.width = outW;
+			rawCanvas.height = outH;
+			const rawCtx = rawCanvas.getContext("2d");
+			if (rawCtx) {
+				drawCoverMedia(
+					rawCtx,
+					video,
+					video.videoWidth,
+					video.videoHeight,
+					outW,
+					outH,
+					settings.mirrorCamera
+				);
+				rawCameraPhotoUrl = rawCanvas.toDataURL("image/jpeg", 0.92);
+			}
+		} else if (photoBackgroundUrl && photoBgImgRef.current?.complete) {
+			const bgImg = photoBgImgRef.current;
+			drawCoverMedia(
+				ctx,
+				bgImg,
+				bgImg.naturalWidth,
+				bgImg.naturalHeight,
+				outW,
+				outH,
+				false
+			);
+		}
+
+		// 選択枠を一時非表示にして Konva（描画＋スタンプ）を合成
 		const tr = transformerRef.current;
 		const wasVisible = tr?.visible() ?? false;
 		if (tr) {
@@ -303,38 +366,52 @@ export function DrawStudioView() {
 			tr.getLayer()?.draw();
 		}
 
-		const exportCanvas = document.createElement("canvas");
-		exportCanvas.width = stageSize.width * 2;
-		exportCanvas.height = stageSize.height * 2;
-		const ctx = exportCanvas.getContext("2d");
-		if (ctx) {
-			ctx.fillStyle = settings.canvasBackdrop === "night" ? "#0f172a" : "#ffffff";
-			ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-			const contentCanvas = stage.toCanvas({ pixelRatio: 2 });
-			ctx.drawImage(contentCanvas, 0, 0);
-		}
+		const contentCanvas = stage.toCanvas({ pixelRatio });
+		ctx.drawImage(contentCanvas, 0, 0);
 
 		if (tr && wasVisible) {
 			tr.show();
 			tr.getLayer()?.draw();
 		}
 
-		if (!ctx) return;
-		const dataUrl = exportCanvas.toDataURL("image/png");
+		return { compositeCanvas, rawCameraPhotoUrl };
+	}, [cameraStatus, photoBackgroundUrl, settings.canvasBackdrop, settings.mirrorCamera, stageSize]);
+
+	// シャッターで写真撮影
+	const handleTakePhoto = () => {
+		const result = buildCompositeCanvas();
+		if (!result) return;
+
+		setFlashActive(true);
+		setTimeout(() => setFlashActive(false), 180);
+
+		setCapturedPhoto({
+			compositePngUrl: result.compositeCanvas.toDataURL("image/png"),
+			compositeJpegUrl: result.compositeCanvas.toDataURL("image/jpeg", 0.92),
+			rawCameraPhotoUrl: result.rawCameraPhotoUrl,
+		});
+	};
+
+	const handleUsePhotoAsBackground = (rawPhotoUrl: string) => {
+		setPhotoBackgroundUrl(rawPhotoUrl);
+		stopCamera();
+	};
+
+	const submitPostToFeed = (title: string, imageUrl: string) => {
 		const tags = ["SORA"];
-		if (cameraStatus === "active") tags.push("空中描画");
+		if (cameraStatus === "active" || photoBackgroundUrl) tags.push("フォト");
 		if (placedStamps.length > 0) tags.push("スタンプ");
-		if (strokes.length > 0 && cameraStatus !== "active") tags.push("ドローイング");
+		if (strokes.length > 0) tags.push("ドローイング");
 
 		addLocalPost({
-			title: placedStamps.length > 0 ? "スタンプ＆アート作品" : "マイキャンバス作品",
+			title,
 			caption: `ストローク ${strokes.length}本 / スタンプ ${placedStamps.length}個で作成しました。`,
 			tags,
-			imageDataUrl: dataUrl,
+			imageDataUrl: imageUrl,
 			strokeCount: strokes.length,
 			stampCount: placedStamps.length,
 		});
-
+		setCapturedPhoto(null);
 		setPostedNotice(true);
 		setTimeout(() => {
 			setPostedNotice(false);
@@ -342,11 +419,26 @@ export function DrawStudioView() {
 		}, 650);
 	};
 
+	// 現在のキャンバスをローカルフィードへ飾る
+	const handlePostToLocalFeed = () => {
+		if (!hasContent && cameraStatus !== "active") return;
+		const result = buildCompositeCanvas();
+		if (!result) return;
+		const defaultTitle =
+			cameraStatus === "active" || photoBackgroundUrl
+				? "SORA フォト作品"
+				: placedStamps.length > 0
+					? "スタンプ＆アート作品"
+					: "マイキャンバス作品";
+		submitPostToFeed(defaultTitle, result.compositeCanvas.toDataURL("image/png"));
+	};
+
 	const showVideoLayer = cameraStatus === "active" && settings.canvasBackdrop === "camera";
+	const showPhotoBgLayer = !showVideoLayer && photoBackgroundUrl !== null;
 	const backdropClass =
 		settings.canvasBackdrop === "night"
 			? "bg-slate-950"
-			: settings.canvasBackdrop === "camera" && cameraStatus === "active"
+			: showVideoLayer || showPhotoBgLayer
 				? "bg-slate-900"
 				: "bg-white";
 
@@ -421,7 +513,7 @@ export function DrawStudioView() {
 						size="icon"
 						variant="ghost"
 						onClick={clearCanvas}
-						disabled={!hasContent}
+						disabled={strokes.length === 0 && placedStamps.length === 0}
 						aria-label="すべて消去"
 						title="すべて消去"
 						className="text-slate-500 hover:text-rose-500"
@@ -431,8 +523,19 @@ export function DrawStudioView() {
 					<Button
 						size="sm"
 						variant="secondary"
+						onClick={handleTakePhoto}
+						disabled={!hasContent && cameraStatus !== "active"}
+						title="写真を撮る"
+						className="bg-slate-100 text-slate-800 hover:bg-slate-200"
+					>
+						<Aperture className="h-3.5 w-3.5 text-sky-600" />
+						<span className="hidden sm:inline">写真を撮る</span>
+					</Button>
+					<Button
+						size="sm"
+						variant="secondary"
 						onClick={handlePostToLocalFeed}
-						disabled={!hasContent}
+						disabled={!hasContent && cameraStatus !== "active"}
 						className="ml-0.5 bg-sky-50 text-sky-700 hover:bg-sky-100"
 					>
 						{postedNotice ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
@@ -460,6 +563,17 @@ export function DrawStudioView() {
 						showVideoLayer ? "opacity-100" : "opacity-0"
 					} ${settings.mirrorCamera ? "-scale-x-100" : ""}`}
 				/>
+
+				{photoBackgroundUrl && (
+					<img
+						ref={photoBgImgRef}
+						src={photoBackgroundUrl}
+						alt="撮影した背景写真"
+						className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
+							showPhotoBgLayer ? "opacity-100" : "opacity-0"
+						}`}
+					/>
+				)}
 
 				<div className="absolute inset-0">
 					<Stage
@@ -529,6 +643,38 @@ export function DrawStudioView() {
 					ref={overlayCanvasRef}
 					className="pointer-events-none absolute inset-0 h-full w-full"
 				/>
+
+				{/* 撮影フラッシュ演出 */}
+				<div
+					className={`pointer-events-none absolute inset-0 bg-white transition-opacity duration-150 ${
+						flashActive ? "opacity-85" : "opacity-0"
+					}`}
+				/>
+
+				{/* 背景写真解除ボタン */}
+				{showPhotoBgLayer && (
+					<button
+						type="button"
+						onClick={() => setPhotoBackgroundUrl(null)}
+						className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur transition hover:bg-slate-900 cursor-pointer"
+					>
+						<X className="h-3.5 w-3.5" />
+						背景写真を外す
+					</button>
+				)}
+
+				{/* カメラON時のフローティングシャッターボタン */}
+				{cameraStatus === "active" && (
+					<button
+						type="button"
+						onClick={handleTakePhoto}
+						aria-label="写真を撮る"
+						title="写真を撮る"
+						className="group absolute bottom-3 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full border-4 border-white bg-white/25 shadow-lg backdrop-blur-xs transition active:scale-90 cursor-pointer"
+					>
+						<span className="h-10 w-10 rounded-full bg-white shadow-inner transition group-hover:scale-95" />
+					</button>
+				)}
 
 				{/* 上部フローティングステータス＆背景切替 */}
 				<div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
@@ -640,7 +786,7 @@ export function DrawStudioView() {
 
 				{studioMode === "draw" ? (
 					<div className="flex flex-col gap-2.5">
-						<div className="grid grid-cols-5 gap-1">
+						<div className="grid grid-cols-2 gap-1.5">
 							{BRUSH_TOOLS.map(({ id, label, icon: Icon }) => {
 								const active = tool === id;
 								return (
@@ -648,7 +794,7 @@ export function DrawStudioView() {
 										key={id}
 										type="button"
 										onClick={() => setTool(id)}
-										className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+										className={`flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
 											active
 												? "bg-sky-500 text-white shadow-xs"
 												: "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
@@ -739,6 +885,13 @@ export function DrawStudioView() {
 				open={creatorOpen}
 				onClose={() => setCreatorOpen(false)}
 				onCreate={handleCreateCustomStamp}
+			/>
+
+			<PhotoPreviewModal
+				photo={capturedPhoto}
+				onClose={() => setCapturedPhoto(null)}
+				onUseAsBackground={handleUsePhotoAsBackground}
+				onPostToFeed={submitPostToFeed}
 			/>
 		</div>
 	);

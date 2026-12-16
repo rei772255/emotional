@@ -217,7 +217,7 @@ export const useSoraStore = create<SoraState>()(
 					posts: state.posts.filter((p) => p.id !== postId),
 				})),
 
-			tool: "neon",
+			tool: "pen",
 			color: "#0ea5e9",
 			strokeWidth: 10,
 			setTool: (tool) => set({ tool }),
@@ -447,6 +447,15 @@ export const useSoraStore = create<SoraState>()(
 				color: state.color,
 				strokeWidth: state.strokeWidth,
 			}),
+			merge: (persistedState, currentState) => {
+				const persisted = persistedState as Partial<SoraState> | undefined;
+				const mergedTool: BrushTool = persisted?.tool === "eraser" ? "eraser" : "pen";
+				return {
+					...currentState,
+					...persisted,
+					tool: mergedTool,
+				};
+			},
 		}
 	)
 );

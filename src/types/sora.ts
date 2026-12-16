@@ -2,7 +2,7 @@ export type AppTab = "home" | "studio" | "profile";
 
 export type StudioMode = "draw" | "stamp";
 
-export type BrushTool = "pen" | "marker" | "neon" | "chalk" | "eraser";
+export type BrushTool = "pen" | "eraser";
 
 export type CanvasBackdrop = "paper" | "camera" | "night";
 
