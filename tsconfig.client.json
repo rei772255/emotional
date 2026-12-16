@@ -3,11 +3,10 @@
 		"target": "ES2022",
 		"lib": ["ES2022", "DOM", "DOM.Iterable"],
 		"module": "None",
-		"rootDir": "./src/client",
-		"outDir": "./public",
+		"outFile": "./public/app.js",
 		"strict": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true
 	},
-	"include": ["src/client/**/*.ts"]
+	"files": ["src/client/preset-stamps.ts", "src/client/app.ts"]
 }

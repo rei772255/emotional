@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build:client": "tsc -p tsconfig.client.json",
-    "watch:client": "tsc -p tsconfig.client.json --watch",
+    "build:client": "node scripts/sync-presets.mjs && tsc -p tsconfig.client.json",
+    "watch:client": "node scripts/sync-presets.mjs && tsc -p tsconfig.client.json --watch",
     "deploy": "npm run build:client && wrangler deploy",
     "dev": "npm run build:client && wrangler dev",
     "start": "npm run build:client && wrangler dev",

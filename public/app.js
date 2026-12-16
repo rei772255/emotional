@@ -1,4 +1,211 @@
 "use strict";
+const PRESET_STAMPS = [
+    {
+        "id": "preset-1",
+        "name": "無題34_20261216145211",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145211.png"
+    },
+    {
+        "id": "preset-2",
+        "name": "無題34_20261216145221",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145221.png"
+    },
+    {
+        "id": "preset-3",
+        "name": "無題34_20261216145229",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145229.png"
+    },
+    {
+        "id": "preset-4",
+        "name": "無題34_20261216145236",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145236.png"
+    },
+    {
+        "id": "preset-5",
+        "name": "無題34_20261216145248",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145248.png"
+    },
+    {
+        "id": "preset-6",
+        "name": "無題34_20261216145253",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145253.png"
+    },
+    {
+        "id": "preset-7",
+        "name": "無題34_20261216145259",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145259.png"
+    },
+    {
+        "id": "preset-8",
+        "name": "無題34_20261216145303",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145303.png"
+    },
+    {
+        "id": "preset-9",
+        "name": "無題34_20261216145308",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145308.png"
+    },
+    {
+        "id": "preset-10",
+        "name": "無題34_20261216145312",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145312.png"
+    },
+    {
+        "id": "preset-11",
+        "name": "無題34_20261216145317",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145317.png"
+    },
+    {
+        "id": "preset-12",
+        "name": "無題34_20261216145329",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145329.png"
+    },
+    {
+        "id": "preset-13",
+        "name": "無題34_20261216145334",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145334.png"
+    },
+    {
+        "id": "preset-14",
+        "name": "無題34_20261216145339",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145339.png"
+    },
+    {
+        "id": "preset-15",
+        "name": "無題34_20261216145343",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145343.png"
+    },
+    {
+        "id": "preset-16",
+        "name": "無題34_20261216145348",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145348.png"
+    },
+    {
+        "id": "preset-17",
+        "name": "無題34_20261216145354",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145354.png"
+    },
+    {
+        "id": "preset-18",
+        "name": "無題34_20261216145358",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145358.png"
+    },
+    {
+        "id": "preset-19",
+        "name": "無題34_20261216145402",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145402.png"
+    },
+    {
+        "id": "preset-20",
+        "name": "無題34_20261216145406",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145406.png"
+    },
+    {
+        "id": "preset-21",
+        "name": "無題34_20261216145411",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145411.png"
+    },
+    {
+        "id": "preset-22",
+        "name": "無題34_20261216145415",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145415.png"
+    },
+    {
+        "id": "preset-23",
+        "name": "無題34_20261216145420",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145420.png"
+    },
+    {
+        "id": "preset-24",
+        "name": "無題34_20261216145424",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145424.png"
+    },
+    {
+        "id": "preset-25",
+        "name": "無題34_20261216145428",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145428.png"
+    },
+    {
+        "id": "preset-26",
+        "name": "無題34_20261216145433",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145433.png"
+    },
+    {
+        "id": "preset-27",
+        "name": "無題34_20261216145437",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145437.png"
+    },
+    {
+        "id": "preset-28",
+        "name": "無題34_20261216145441",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145441.png"
+    },
+    {
+        "id": "preset-29",
+        "name": "無題34_20261216145446",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145446.png"
+    },
+    {
+        "id": "preset-30",
+        "name": "無題34_20261216145450",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145450.png"
+    },
+    {
+        "id": "preset-31",
+        "name": "無題34_20261216145454",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145454.png"
+    },
+    {
+        "id": "preset-32",
+        "name": "無題34_20261216145458",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145458.png"
+    },
+    {
+        "id": "preset-33",
+        "name": "無題34_20261216145502",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145502.png"
+    },
+    {
+        "id": "preset-34",
+        "name": "無題34_20261216145506",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145506.png"
+    },
+    {
+        "id": "preset-35",
+        "name": "無題34_20261216145512",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145512.png"
+    },
+    {
+        "id": "preset-36",
+        "name": "無題34_20261216145516",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145516.png"
+    },
+    {
+        "id": "preset-37",
+        "name": "無題34_20261216145521",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145521.png"
+    },
+    {
+        "id": "preset-38",
+        "name": "無題34_20261216145525",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145525.png"
+    },
+    {
+        "id": "preset-39",
+        "name": "無題34_20261216145529",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145529.png"
+    },
+    {
+        "id": "preset-40",
+        "name": "無題34_20261216145533",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145533.png"
+    },
+    {
+        "id": "preset-41",
+        "name": "無題34_20261216145537",
+        "src": "./stamps/%E7%84%A1%E9%A1%8C34_20261216145537.png"
+    }
+];
 (() => {
     "use strict";
     function getRequiredElement(id) {
@@ -8,138 +215,6 @@
         }
         return el;
     }
-    // --- プリセットスタンプ (SVG Data URL) ---
-    function svgToDataUrl(svg) {
-        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.trim());
-    }
-    const PRESET_STAMPS = [
-        {
-            id: "preset-heart",
-            name: "ハート",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M60 102 C22 76 12 52 12 36 C12 20 24 10 38 10 C48 10 56 16 60 25 C64 16 72 10 82 10 C96 10 108 20 108 36 C108 52 98 76 60 102 Z"
-						fill="#ff6b8b" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<path d="M30 28 C25 32 24 40 27 46" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-star",
-            name: "ほし",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M60 10 L74 42 L109 45 L82 68 L90 103 L60 85 L30 103 L38 68 L11 45 L46 42 Z"
-						fill="#ffd43b" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<circle cx="52" cy="48" r="5" fill="#fff" opacity="0.65"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-smile",
-            name: "スマイル",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<circle cx="60" cy="60" r="48" fill="#ffe066" stroke="#222" stroke-width="5"/>
-					<circle cx="43" cy="50" r="5.5" fill="#222"/>
-					<circle cx="77" cy="50" r="5.5" fill="#222"/>
-					<circle cx="33" cy="63" r="6" fill="#ff8787" opacity="0.55"/>
-					<circle cx="87" cy="63" r="6" fill="#ff8787" opacity="0.55"/>
-					<path d="M40 70 Q60 88 80 70" fill="none" stroke="#222" stroke-width="5" stroke-linecap="round"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-flower",
-            name: "はな",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<g fill="#ff9eb5" stroke="#222" stroke-width="4.5">
-						<circle cx="60" cy="28" r="20"/>
-						<circle cx="90" cy="50" r="20"/>
-						<circle cx="79" cy="86" r="20"/>
-						<circle cx="41" cy="86" r="20"/>
-						<circle cx="30" cy="50" r="20"/>
-					</g>
-					<circle cx="60" cy="60" r="19" fill="#ffd43b" stroke="#222" stroke-width="4.5"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-moon",
-            name: "つき",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M78 16 A46 46 0 1 0 104 82 A36 36 0 1 1 78 16 Z"
-						fill="#fff3a1" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-sparkle",
-            name: "キラキラ",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M60 10 Q64 52 108 60 Q64 68 60 110 Q56 68 12 60 Q56 52 60 10 Z"
-						fill="#74c0fc" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<path d="M96 14 Q98 25 108 27 Q98 29 96 40 Q94 29 84 27 Q94 25 96 14 Z"
-						fill="#ffd43b" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-note",
-            name: "おんぷ",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M46 86 L46 28 L98 18 L98 76" fill="none" stroke="#222" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-					<path d="M46 44 L98 34" fill="none" stroke="#222" stroke-width="7" stroke-linecap="round"/>
-					<ellipse cx="34" cy="88" rx="16" ry="12" transform="rotate(-18 34 88)" fill="#63e6be" stroke="#222" stroke-width="5"/>
-					<ellipse cx="86" cy="78" rx="16" ry="12" transform="rotate(-18 86 78)" fill="#63e6be" stroke="#222" stroke-width="5"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-paw",
-            name: "にくきゅう",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<g fill="#ffa8a8" stroke="#222" stroke-width="5">
-						<ellipse cx="28" cy="48" rx="12" ry="15" transform="rotate(-18 28 48)"/>
-						<ellipse cx="50" cy="30" rx="12" ry="16" transform="rotate(-6 50 30)"/>
-						<ellipse cx="74" cy="30" rx="12" ry="16" transform="rotate(6 74 30)"/>
-						<ellipse cx="94" cy="48" rx="12" ry="15" transform="rotate(18 94 48)"/>
-						<path d="M60 54 C42 54 30 68 32 82 C34 94 45 99 60 95 C75 99 86 94 88 82 C90 68 78 54 60 54 Z"/>
-					</g>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-ribbon",
-            name: "リボン",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M56 60 L20 34 C12 48 12 72 20 86 Z" fill="#f783ac" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<path d="M64 60 L100 34 C108 48 108 72 100 86 Z" fill="#f783ac" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<path d="M54 68 L36 102 L50 96 L58 72 Z" fill="#f783ac" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<path d="M66 68 L84 102 L70 96 L62 72 Z" fill="#f783ac" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<circle cx="60" cy="60" r="13" fill="#ffdeeb" stroke="#222" stroke-width="5"/>
-				</svg>
-			`),
-        },
-        {
-            id: "preset-crown",
-            name: "おうかん",
-            src: svgToDataUrl(`
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-					<path d="M16 90 L24 38 L46 62 L60 28 L74 62 L96 38 L104 90 Z"
-						fill="#fcc419" stroke="#222" stroke-width="5" stroke-linejoin="round"/>
-					<rect x="18" y="88" width="84" height="14" rx="5" fill="#ffd43b" stroke="#222" stroke-width="5"/>
-					<circle cx="60" cy="70" r="6" fill="#ff6b6b" stroke="#222" stroke-width="3"/>
-				</svg>
-			`),
-        },
-    ];
     // --- 定数 ---
     const BASE_SIZE_RATIO = 0.24;
     const MIN_SCALE = 0.3;
@@ -158,7 +233,7 @@
     const createStampBtn = getRequiredElement("create-stamp-btn");
     // --- アプリ状態 ---
     const customStamps = [];
-    let activeStampId = PRESET_STAMPS[0].id;
+    let activeStampId = PRESET_STAMPS[0]?.id ?? null;
     const placedStamps = [];
     let selectedPlacedId = null;
     let nextPlacedId = 1;
@@ -186,7 +261,8 @@
     function getActiveStamp() {
         return (customStamps.find((s) => s.id === activeStampId) ??
             PRESET_STAMPS.find((s) => s.id === activeStampId) ??
-            PRESET_STAMPS[0]);
+            PRESET_STAMPS[0] ??
+            null);
     }
     // --- タブ切り替え ---
     function setActiveTab(tab) {
@@ -210,6 +286,8 @@
         const img = document.createElement("img");
         img.src = stamp.src;
         img.alt = stamp.name;
+        img.loading = "lazy";
+        img.decoding = "async";
         btn.appendChild(img);
         btn.addEventListener("click", () => {
             if (activeStampId === stamp.id) {
@@ -283,6 +361,8 @@
     }
     function placeStampAt(xRatio, yRatio) {
         const stamp = getActiveStamp();
+        if (!stamp)
+            return;
         const el = document.createElement("div");
         el.className = "placed-stamp";
         el.dataset.placedId = String(nextPlacedId);
