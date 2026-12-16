@@ -200,13 +200,16 @@ export function DrawStudioView() {
 	);
 
 	const handleStampTransformLive = useCallback(
-		(id: string, patch: { x?: number; y?: number; scaleX?: number; scaleY?: number }) => {
+		(
+			id: string,
+			patch: { x?: number; y?: number; scaleX?: number; scaleY?: number; rotation?: number }
+		) => {
 			updatePlacedStamp(id, patch, false);
 		},
 		[updatePlacedStamp]
 	);
 
-	const { cameraStatus, handGesture, liveScalePercent, errorMessage, startCamera, stopCamera } =
+	const { cameraStatus, handGesture, liveTransformInfo, errorMessage, startCamera, stopCamera } =
 		useHandTracker({
 			videoRef,
 			overlayCanvasRef,
@@ -532,20 +535,21 @@ export function DrawStudioView() {
 					<div>
 						{studioMode === "stamp" ? (
 							cameraStatus === "active" ? (
-								handGesture === "stamp-move" ? (
+								handGesture === "stamp-one-hand" ? (
 									<Badge variant="emerald" className="bg-emerald-500 text-white shadow-sm">
 										<Hand className="h-3 w-3" />
-										つまんでスタンプ移動中
+										片手で移動・拡縮・回転中
+										{liveTransformInfo
+											? ` (${liveTransformInfo.scalePercent}% / ${liveTransformInfo.rotationDeg}°)`
+											: ""}
 									</Badge>
-								) : handGesture === "stamp-scale-two-hand" ? (
+								) : handGesture === "stamp-two-hand" ? (
 									<Badge variant="sky" className="bg-sky-500 text-white shadow-sm">
 										<Sparkles className="h-3 w-3" />
-										両手で拡大・縮小中 {liveScalePercent ? `(${liveScalePercent}%)` : ""}
-									</Badge>
-								) : handGesture === "stamp-scale-one-hand" ? (
-									<Badge variant="sky" className="bg-violet-500 text-white shadow-sm">
-										<Sparkles className="h-3 w-3" />
-										ピース上下で拡大・縮小中 {liveScalePercent ? `(${liveScalePercent}%)` : ""}
+										両手で拡縮・回転中
+										{liveTransformInfo
+											? ` (${liveTransformInfo.scalePercent}% / ${liveTransformInfo.rotationDeg}°)`
+											: ""}
 									</Badge>
 								) : placedStamps.length === 0 ? (
 									<Badge variant="secondary" className="bg-white/90 text-slate-600 shadow-xs backdrop-blur">
@@ -555,7 +559,7 @@ export function DrawStudioView() {
 								) : (
 									<Badge variant="sky" className="bg-white/90 text-sky-700 shadow-xs backdrop-blur">
 										<Hand className="h-3 w-3" />
-										つまんで移動 / 両手つまみ・ピース上下で拡縮
+										つまんで移動・広げて拡大・指を回して回転（パーで離す）
 									</Badge>
 								)
 							) : (

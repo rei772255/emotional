@@ -7,9 +7,8 @@ export type HandGesture =
 	| "none"
 	| "hover"
 	| "drawing"
-	| "stamp-move"
-	| "stamp-scale-two-hand"
-	| "stamp-scale-one-hand";
+	| "stamp-one-hand"
+	| "stamp-two-hand";
 
 const HAND_CONNECTIONS: Array<[number, number]> = [
 	[0, 1],
@@ -39,6 +38,11 @@ const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/was
 const MODEL_URL =
 	"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
+// つまみ広げ拡大の基準下限（ぴったりつまんで移動中はサイズを変えないためのデッドバンド）
+const PINCH_SPREAD_FLOOR = 0.42;
+// 片手操作で意図しない微小傾きを防ぐ回転デッドゾーン（度）
+const ONE_HAND_ROTATION_DEADZONE_DEG = 5;
+
 interface Point2D {
 	x: number;
 	y: number;
@@ -46,32 +50,38 @@ interface Point2D {
 
 type StampGestureSession =
 	| {
-			kind: "move";
+			kind: "one-hand";
 			stampId: string;
-			startHand: Point2D;
-			smoothHand: Point2D;
+			startCenter: Point2D;
+			smoothCenter: Point2D;
+			startSpreadRatio: number;
+			smoothSpreadRatio: number;
+			prevTipAngle: number;
+			prevPalmAngle: number;
+			accumulatedRotRad: number;
+			smoothRotDeg: number;
+			rotationEngaged: boolean;
 			initX: number;
 			initY: number;
+			initScaleX: number;
+			initScaleY: number;
+			initRotation: number;
 	  }
 	| {
-			kind: "two-hand-scale";
+			kind: "two-hand";
 			stampId: string;
 			startDist: number;
-			startMid: Point2D;
 			smoothDist: number;
+			startMid: Point2D;
 			smoothMid: Point2D;
-			initScaleX: number;
-			initScaleY: number;
+			prevAngle: number;
+			accumulatedRotRad: number;
+			smoothRotDeg: number;
 			initX: number;
 			initY: number;
-	  }
-	| {
-			kind: "one-hand-scale";
-			stampId: string;
-			startY: number;
-			smoothY: number;
 			initScaleX: number;
 			initScaleY: number;
+			initRotation: number;
 	  };
 
 function distance2D(a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -80,6 +90,13 @@ function distance2D(a: { x: number; y: number }, b: { x: number; y: number }): n
 
 function clamp(v: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, v));
+}
+
+function shortestAngleDiffRad(current: number, previous: number): number {
+	let diff = current - previous;
+	while (diff > Math.PI) diff -= Math.PI * 2;
+	while (diff < -Math.PI) diff += Math.PI * 2;
+	return diff;
 }
 
 function isFingerExtended(landmarks: NormalizedLandmark[], pipIdx: number, tipIdx: number): boolean {
@@ -101,25 +118,28 @@ function detectIndexDrawGesture(landmarks: NormalizedLandmark[]): "drawing" | "h
 	return "hover";
 }
 
-/**
- * 親指先(4)と人差し指先(8)のピンチ判定（手の大きさ基準で正規化）
- */
-function isPinching(landmarks: NormalizedLandmark[], wasPinching: boolean): boolean {
+function getPinchRatio(landmarks: NormalizedLandmark[]): number {
 	const handScale = distance2D(landmarks[0], landmarks[9]) || 0.1;
-	const pinchRatio = distance2D(landmarks[4], landmarks[8]) / handScale;
-	const threshold = wasPinching ? 0.56 : 0.42;
-	return pinchRatio < threshold;
+	return distance2D(landmarks[4], landmarks[8]) / handScale;
 }
 
 /**
- * 片手ズーム用：ピースサイン（人差し指＋中指が伸びていて、薬指＋小指が曲がっている）
+ * スタンプ操作中（つまみ / つまみ広げ / ひねり）の判定：
+ * - 親指と人差し指をくっつけている（ピンチ）
+ * - または、中指・薬指を軽く握ったまま親指と人差し指でつまみ広げ・回転している状態
+ * パッとパー（中指・薬指を開く）にすると解除される。
  */
-function isPeaceGesture(landmarks: NormalizedLandmark[]): boolean {
-	const indexExt = isFingerExtended(landmarks, 6, 8);
+function isStampGrabPose(landmarks: NormalizedLandmark[], wasActive: boolean): boolean {
+	const pinchRatio = getPinchRatio(landmarks);
+	const tightPinch = pinchRatio < (wasActive ? 0.52 : 0.42);
+	if (tightPinch) return true;
+
 	const middleExt = isFingerExtended(landmarks, 10, 12);
 	const ringExt = isFingerExtended(landmarks, 14, 16);
-	const pinkyExt = isFingerExtended(landmarks, 18, 20);
-	return indexExt && middleExt && !ringExt && !pinkyExt;
+	const indexExt = isFingerExtended(landmarks, 6, 8);
+
+	// 中指・薬指が閉じていて人差し指が出ている＝親指＋人差し指のつまみ広げ/回転ポーズ
+	return !middleExt && !ringExt && indexExt;
 }
 
 function mapLandmarkToStage(
@@ -136,14 +156,11 @@ function mapLandmarkToStage(
 	const offsetX = (stageW - renderedW) / 2;
 	const offsetY = (stageH - renderedH) / 2;
 	const nx = mirror ? 1 - lm.x : lm.x;
+	const ny = Number.isFinite(lm.y) ? lm.y : 0.5;
 	return {
 		x: nx * renderedW + offsetX,
-		y: nyOrClamp(lm.y) * renderedH + offsetY,
+		y: ny * renderedH + offsetY,
 	};
-}
-
-function nyOrClamp(y: number): number {
-	return Number.isFinite(y) ? y : 0.5;
 }
 
 function findStampAtPoint(stamps: PlacedStampItem[], pt: Point2D): PlacedStampItem | null {
@@ -154,8 +171,8 @@ function findStampAtPoint(stamps: PlacedStampItem[], pt: Point2D): PlacedStampIt
 		const rad = (-item.rotation * Math.PI) / 180;
 		const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
 		const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
-		const halfW = (item.width * Math.abs(item.scaleX)) / 2 * 1.18;
-		const halfH = (item.height * Math.abs(item.scaleY)) / 2 * 1.18;
+		const halfW = ((item.width * Math.abs(item.scaleX)) / 2) * 1.2;
+		const halfH = ((item.height * Math.abs(item.scaleY)) / 2) * 1.2;
 		if (Math.abs(lx) <= halfW && Math.abs(ly) <= halfH) {
 			return item;
 		}
@@ -190,6 +207,19 @@ function drawHandSkeleton(
 	}
 }
 
+function drawFloatingPill(ctx: CanvasRenderingContext2D, x: number, y: number, text: string) {
+	ctx.font = "bold 12px sans-serif";
+	const tw = ctx.measureText(text).width;
+	ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+	ctx.beginPath();
+	ctx.roundRect(x - tw / 2 - 10, y - 13, tw + 20, 26, 13);
+	ctx.fill();
+	ctx.fillStyle = "#ffffff";
+	ctx.textAlign = "center";
+	ctx.textBaseline = "middle";
+	ctx.fillText(text, x, y);
+}
+
 interface UseHandTrackerOptions {
 	videoRef: React.RefObject<HTMLVideoElement | null>;
 	overlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -210,7 +240,7 @@ interface UseHandTrackerOptions {
 	onStampGestureStart: () => void;
 	onStampTransformLive: (
 		id: string,
-		patch: Partial<Pick<PlacedStampItem, "x" | "y" | "scaleX" | "scaleY">>
+		patch: Partial<Pick<PlacedStampItem, "x" | "y" | "scaleX" | "scaleY" | "rotation">>
 	) => void;
 }
 
@@ -236,7 +266,10 @@ export function useHandTracker({
 }: UseHandTrackerOptions) {
 	const [cameraStatus, setCameraStatus] = useState<CameraStatus>("idle");
 	const [handGesture, setHandGesture] = useState<HandGesture>("none");
-	const [liveScalePercent, setLiveScalePercent] = useState<number | null>(null);
+	const [liveTransformInfo, setLiveTransformInfo] = useState<{
+		scalePercent: number;
+		rotationDeg: number;
+	} | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
 	const landmarkerRef = useRef<HandLandmarker | null>(null);
@@ -300,10 +333,9 @@ export function useHandTracker({
 		}
 		smoothPosRef.current = null;
 		stampSessionRef.current = null;
-		setLiveScalePercent(null);
+		setLiveTransformInfo(null);
 	}, []);
 
-	// モード切替時に進行中のジェスチャーを安全リセット
 	useEffect(() => {
 		finishInteractions();
 		setHandGesture((prev) => (prev === "none" ? prev : "hover"));
@@ -406,9 +438,9 @@ export function useHandTracker({
 						);
 
 						if (cfg.mode === "draw") {
-							// --- 描画モード（1本目の手の人差し指で空中描画） ---
+							// --- 描画モード（人差し指1本で空中描画） ---
 							stampSessionRef.current = null;
-							setLiveScalePercent(null);
+							setLiveTransformInfo(null);
 
 							const primaryRaw = hands[0];
 							const primaryMapped = mappedHands[0];
@@ -467,7 +499,7 @@ export function useHandTracker({
 								ctx.setLineDash([]);
 							}
 						} else {
-							// --- スタンプモード（片手ピンチ移動 / 両手ピンチ拡大縮小 / 片手ピース拡大縮小） ---
+							// --- スタンプモード（つまみ移動・つまみ広げ拡縮・指回転） ---
 							if (isAirDrawingRef.current) {
 								isAirDrawingRef.current = false;
 								cfg.onStrokeEnd();
@@ -475,32 +507,33 @@ export function useHandTracker({
 							smoothPosRef.current = null;
 
 							const prevSession = stampSessionRef.current;
-							const wasPinch =
-								prevSession?.kind === "move" || prevSession?.kind === "two-hand-scale";
+							const wasActive = prevSession !== null;
 
 							const handInfos = hands.map((raw, idx) => {
 								const mapped = mappedHands[idx];
-								const pinching = isPinching(raw, wasPinch);
-								const peace = !pinching && isPeaceGesture(raw);
-								const pinchCenter: Point2D = {
-									x: (mapped[4].x + mapped[8].x) / 2,
-									y: (mapped[4].y + mapped[8].y) / 2,
+								const grabbing = isStampGrabPose(raw, wasActive);
+								const pinchRatio = getPinchRatio(raw);
+								const thumb = mapped[4];
+								const index = mapped[8];
+								const center: Point2D = {
+									x: (thumb.x + index.x) / 2,
+									y: (thumb.y + index.y) / 2,
 								};
-								return { raw, mapped, pinching, peace, pinchCenter };
+								return { raw, mapped, grabbing, pinchRatio, thumb, index, center };
 							});
 
-							const pinchingHands = handInfos.filter((h) => h.pinching);
-							const peaceHand = handInfos.find((h) => h.peace);
+							const grabbingHands = handInfos.filter((h) => h.grabbing);
 
-							// 骨格表示（最大2本の手）
 							if (cfg.showSkeleton) {
 								for (const h of handInfos) {
-									const skeletonColor = h.pinching
-										? "rgba(16, 185, 129, 0.8)"
-										: h.peace
-											? "rgba(139, 92, 246, 0.8)"
-											: "rgba(100, 116, 139, 0.5)";
-									drawHandSkeleton(ctx, h.mapped, skeletonColor, [4, 8, 12]);
+									drawHandSkeleton(
+										ctx,
+										h.mapped,
+										h.grabbing
+											? "rgba(14, 165, 233, 0.8)"
+											: "rgba(100, 116, 139, 0.48)",
+										[4, 8]
+									);
 								}
 							}
 
@@ -518,31 +551,35 @@ export function useHandTracker({
 
 							const alpha = cfg.smoothing;
 
-							if (pinchingHands.length >= 2) {
-								// === 両手ピンチ：拡大・縮小（＆中心移動） ===
-								const p1 = pinchingHands[0].pinchCenter;
-								const p2 = pinchingHands[1].pinchCenter;
+							if (grabbingHands.length >= 2) {
+								// === 両手つまみ：広げて拡大・縮めて縮小・回して回転・移動 ===
+								const p1 = grabbingHands[0].center;
+								const p2 = grabbingHands[1].center;
 								const rawDist = Math.max(24, distance2D(p1, p2));
 								const rawMid: Point2D = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+								const rawAngle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
 
-								let session =
-									prevSession?.kind === "two-hand-scale" ? prevSession : null;
+								let session = prevSession?.kind === "two-hand" ? prevSession : null;
 								if (!session) {
 									const target = resolveTargetStamp(rawMid);
 									if (target) {
 										cfg.onSelectStamp(target.id);
 										cfg.onStampGestureStart();
 										session = {
-											kind: "two-hand-scale",
+											kind: "two-hand",
 											stampId: target.id,
 											startDist: rawDist,
-											startMid: rawMid,
 											smoothDist: rawDist,
+											startMid: rawMid,
 											smoothMid: rawMid,
-											initScaleX: target.scaleX,
-											initScaleY: target.scaleY,
+											prevAngle: rawAngle,
+											accumulatedRotRad: 0,
+											smoothRotDeg: 0,
 											initX: target.x,
 											initY: target.y,
+											initScaleX: target.scaleX,
+											initScaleY: target.scaleY,
+											initRotation: target.rotation,
 										};
 										stampSessionRef.current = session;
 									}
@@ -554,10 +591,17 @@ export function useHandTracker({
 										x: session.smoothMid.x * alpha + rawMid.x * (1 - alpha),
 										y: session.smoothMid.y * alpha + rawMid.y * (1 - alpha),
 									};
+									const angleDelta = shortestAngleDiffRad(rawAngle, session.prevAngle);
+									session.prevAngle = rawAngle;
+									session.accumulatedRotRad += angleDelta;
+									const rawRotDeg = (session.accumulatedRotRad * 180) / Math.PI;
+									session.smoothRotDeg =
+										session.smoothRotDeg * alpha + rawRotDeg * (1 - alpha);
 
 									const factor = session.smoothDist / session.startDist;
 									const nextScaleX = clamp(session.initScaleX * factor, 0.25, 4);
 									const nextScaleY = clamp(session.initScaleY * factor, 0.25, 4);
+									const nextRotation = session.initRotation + session.smoothRotDeg;
 									const nextX = clamp(
 										session.initX + (session.smoothMid.x - session.startMid.x),
 										0,
@@ -574,14 +618,17 @@ export function useHandTracker({
 										y: nextY,
 										scaleX: nextScaleX,
 										scaleY: nextScaleY,
+										rotation: nextRotation,
 									});
-									const pct = Math.round(nextScaleX * 100);
-									setLiveScalePercent((prev) => (prev === pct ? prev : pct));
+
+									const scalePercent = Math.round(nextScaleX * 100);
+									const rotationDeg = Math.round(((nextRotation % 360) + 360) % 360);
+									setLiveTransformInfo({ scalePercent, rotationDeg });
 									setHandGesture((prev) =>
-										prev === "stamp-scale-two-hand" ? prev : "stamp-scale-two-hand"
+										prev === "stamp-two-hand" ? prev : "stamp-two-hand"
 									);
 
-									// 両手ズームライン＆倍率バッジ描画
+									// 2点間の操作ラインとガイド描画
 									ctx.strokeStyle = "#0ea5e9";
 									ctx.lineWidth = 3;
 									ctx.setLineDash([6, 4]);
@@ -601,146 +648,153 @@ export function useHandTracker({
 										ctx.stroke();
 									}
 
-									ctx.font = "bold 13px sans-serif";
-									const label = `${pct}%`;
-									const tw = ctx.measureText(label).width;
-									ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
-									ctx.beginPath();
-									ctx.roundRect(rawMid.x - tw / 2 - 10, rawMid.y - 14, tw + 20, 26, 13);
-									ctx.fill();
-									ctx.fillStyle = "#ffffff";
-									ctx.textAlign = "center";
-									ctx.textBaseline = "middle";
-									ctx.fillText(label, rawMid.x, rawMid.y - 1);
+									drawFloatingPill(
+										ctx,
+										rawMid.x,
+										rawMid.y - 22,
+										`${scalePercent}% · ${rotationDeg}°`
+									);
 								}
-							} else if (pinchingHands.length === 1) {
-								// === 片手ピンチ：スタンプを掴んで移動 ===
-								const p = pinchingHands[0].pinchCenter;
+							} else if (grabbingHands.length === 1) {
+								// === 片手つまみ：移動 + 親指と人差し指を広げて拡大/閉じて縮小 + 指を回して回転 ===
+								const h = grabbingHands[0];
+								const spreadRatio = Math.max(PINCH_SPREAD_FLOOR, h.pinchRatio);
+								const tipDistPx = distance2D(h.thumb, h.index);
+								const tipAngle = Math.atan2(
+									h.index.y - h.thumb.y,
+									h.index.x - h.thumb.x
+								);
+								const palmAngle = Math.atan2(
+									h.mapped[5].y - h.mapped[0].y,
+									h.mapped[5].x - h.mapped[0].x
+								);
 
-								let session = prevSession?.kind === "move" ? prevSession : null;
+								let session = prevSession?.kind === "one-hand" ? prevSession : null;
 								if (!session) {
-									const target = resolveTargetStamp(p);
+									const target = resolveTargetStamp(h.center);
 									if (target) {
 										cfg.onSelectStamp(target.id);
 										cfg.onStampGestureStart();
 										session = {
-											kind: "move",
+											kind: "one-hand",
 											stampId: target.id,
-											startHand: p,
-											smoothHand: p,
+											startCenter: h.center,
+											smoothCenter: h.center,
+											startSpreadRatio: spreadRatio,
+											smoothSpreadRatio: spreadRatio,
+											prevTipAngle: tipAngle,
+											prevPalmAngle: palmAngle,
+											accumulatedRotRad: 0,
+											smoothRotDeg: 0,
+											rotationEngaged: false,
 											initX: target.x,
 											initY: target.y,
+											initScaleX: target.scaleX,
+											initScaleY: target.scaleY,
+											initRotation: target.rotation,
 										};
 										stampSessionRef.current = session;
 									}
 								}
 
 								if (session) {
-									session.smoothHand = {
-										x: session.smoothHand.x * alpha + p.x * (1 - alpha),
-										y: session.smoothHand.y * alpha + p.y * (1 - alpha),
+									session.smoothCenter = {
+										x: session.smoothCenter.x * alpha + h.center.x * (1 - alpha),
+										y: session.smoothCenter.y * alpha + h.center.y * (1 - alpha),
 									};
+									session.smoothSpreadRatio =
+										session.smoothSpreadRatio * alpha + spreadRatio * (1 - alpha);
+
+									// 指が離れているときは親指↔人差し指の回転、ぴったり閉じているときは手首→人差し指付け根の回転を途切れなく合成
+									const tipDelta = shortestAngleDiffRad(tipAngle, session.prevTipAngle);
+									const palmDelta = shortestAngleDiffRad(
+										palmAngle,
+										session.prevPalmAngle
+									);
+									session.prevTipAngle = tipAngle;
+									session.prevPalmAngle = palmAngle;
+
+									const rotStep = tipDistPx >= 26 ? tipDelta : palmDelta;
+									session.accumulatedRotRad += rotStep;
+									const rawRotDeg = (session.accumulatedRotRad * 180) / Math.PI;
+
+									if (
+										!session.rotationEngaged &&
+										Math.abs(rawRotDeg) >= ONE_HAND_ROTATION_DEADZONE_DEG
+									) {
+										session.rotationEngaged = true;
+									}
+									const effectiveRawRotDeg = session.rotationEngaged ? rawRotDeg : 0;
+									session.smoothRotDeg =
+										session.smoothRotDeg * alpha + effectiveRawRotDeg * (1 - alpha);
+
+									const scaleFactor =
+										session.smoothSpreadRatio / session.startSpreadRatio;
+									const nextScaleX = clamp(session.initScaleX * scaleFactor, 0.25, 4);
+									const nextScaleY = clamp(session.initScaleY * scaleFactor, 0.25, 4);
+									const nextRotation = session.initRotation + session.smoothRotDeg;
 									const nextX = clamp(
-										session.initX + (session.smoothHand.x - session.startHand.x),
+										session.initX + (session.smoothCenter.x - session.startCenter.x),
 										0,
 										cfg.stageSize.width
 									);
 									const nextY = clamp(
-										session.initY + (session.smoothHand.y - session.startHand.y),
+										session.initY + (session.smoothCenter.y - session.startCenter.y),
 										0,
 										cfg.stageSize.height
 									);
-									cfg.onStampTransformLive(session.stampId, { x: nextX, y: nextY });
-									setLiveScalePercent(null);
-									setHandGesture((prev) => (prev === "stamp-move" ? prev : "stamp-move"));
+
+									cfg.onStampTransformLive(session.stampId, {
+										x: nextX,
+										y: nextY,
+										scaleX: nextScaleX,
+										scaleY: nextScaleY,
+										rotation: nextRotation,
+									});
+
+									const scalePercent = Math.round(nextScaleX * 100);
+									const rotationDeg = Math.round(((nextRotation % 360) + 360) % 360);
+									setLiveTransformInfo({ scalePercent, rotationDeg });
+									setHandGesture((prev) =>
+										prev === "stamp-one-hand" ? prev : "stamp-one-hand"
+									);
+
+									// 親指↔人差し指の操作ガイド描画
+									ctx.strokeStyle = "#10b981";
+									ctx.lineWidth = 3;
+									ctx.beginPath();
+									ctx.moveTo(h.thumb.x, h.thumb.y);
+									ctx.lineTo(h.index.x, h.index.y);
+									ctx.stroke();
+
+									for (const pt of [h.thumb, h.index]) {
+										ctx.beginPath();
+										ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+										ctx.fillStyle = "rgba(16, 185, 129, 0.3)";
+										ctx.fill();
+										ctx.lineWidth = 2.5;
+										ctx.strokeStyle = "#10b981";
+										ctx.stroke();
+									}
+
+									drawFloatingPill(
+										ctx,
+										h.center.x,
+										Math.min(h.thumb.y, h.index.y) - 24,
+										`${scalePercent}% · ${rotationDeg}°`
+									);
 								} else {
 									setHandGesture((prev) => (prev === "hover" ? prev : "hover"));
 								}
-
-								// 掴みリング表示
-								ctx.beginPath();
-								ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
-								ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
-								ctx.fill();
-								ctx.lineWidth = 3;
-								ctx.strokeStyle = "#10b981";
-								ctx.stroke();
-							} else if (peaceHand && cfg.placedStamps.length > 0) {
-								// === 片手ピースサイン：上下移動で拡大・縮小 ===
-								const tip = peaceHand.mapped[8];
-								const midTip = peaceHand.mapped[12];
-								const center: Point2D = {
-									x: (tip.x + midTip.x) / 2,
-									y: (tip.y + midTip.y) / 2,
-								};
-
-								let session =
-									prevSession?.kind === "one-hand-scale" ? prevSession : null;
-								if (!session) {
-									const target = resolveTargetStamp();
-									if (target) {
-										cfg.onSelectStamp(target.id);
-										cfg.onStampGestureStart();
-										session = {
-											kind: "one-hand-scale",
-											stampId: target.id,
-											startY: center.y,
-											smoothY: center.y,
-											initScaleX: target.scaleX,
-											initScaleY: target.scaleY,
-										};
-										stampSessionRef.current = session;
-									}
-								}
-
-								if (session) {
-									session.smoothY = session.smoothY * alpha + center.y * (1 - alpha);
-									const deltaY = session.startY - session.smoothY; // 上に動かすと拡大
-									const factor = Math.pow(2, deltaY / 140);
-									const nextScaleX = clamp(session.initScaleX * factor, 0.25, 4);
-									const nextScaleY = clamp(session.initScaleY * factor, 0.25, 4);
-
-									cfg.onStampTransformLive(session.stampId, {
-										scaleX: nextScaleX,
-										scaleY: nextScaleY,
-									});
-									const pct = Math.round(nextScaleX * 100);
-									setLiveScalePercent((prev) => (prev === pct ? prev : pct));
-									setHandGesture((prev) =>
-										prev === "stamp-scale-one-hand" ? prev : "stamp-scale-one-hand"
-									);
-
-									// 片手ズームガイド表示
-									ctx.beginPath();
-									ctx.arc(center.x, center.y, 14, 0, Math.PI * 2);
-									ctx.fillStyle = "rgba(139, 92, 246, 0.25)";
-									ctx.fill();
-									ctx.lineWidth = 3;
-									ctx.strokeStyle = "#8b5cf6";
-									ctx.stroke();
-
-									ctx.font = "bold 13px sans-serif";
-									const label = `↕ ${pct}%`;
-									const tw = ctx.measureText(label).width;
-									ctx.fillStyle = "rgba(88, 28, 135, 0.85)";
-									ctx.beginPath();
-									ctx.roundRect(center.x - tw / 2 - 10, center.y - 38, tw + 20, 24, 12);
-									ctx.fill();
-									ctx.fillStyle = "#ffffff";
-									ctx.textAlign = "center";
-									ctx.textBaseline = "middle";
-									ctx.fillText(label, center.x, center.y - 26);
-								}
 							} else {
-								// === 待機中（カーソル表示のみ） ===
+								// === 待機中（パーで離した状態） ===
 								stampSessionRef.current = null;
-								setLiveScalePercent(null);
+								setLiveTransformInfo(null);
 								setHandGesture((prev) => (prev === "hover" ? prev : "hover"));
 
 								for (const h of handInfos) {
-									const pt = h.pinchCenter;
 									ctx.beginPath();
-									ctx.arc(pt.x, pt.y, 12, 0, Math.PI * 2);
+									ctx.arc(h.center.x, h.center.y, 12, 0, Math.PI * 2);
 									ctx.lineWidth = 2;
 									ctx.setLineDash([4, 4]);
 									ctx.strokeStyle = "#0ea5e9";
@@ -824,7 +878,7 @@ export function useHandTracker({
 	return {
 		cameraStatus,
 		handGesture,
-		liveScalePercent,
+		liveTransformInfo,
 		errorMessage,
 		startCamera,
 		stopCamera,
