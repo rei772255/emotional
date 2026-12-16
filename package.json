@@ -3,19 +3,40 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.app.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "build:client": "node scripts/sync-presets.mjs && tsc -p tsconfig.client.json",
     "watch:client": "node scripts/sync-presets.mjs && tsc -p tsconfig.client.json --watch",
-    "deploy": "npm run build:client && wrangler deploy",
-    "dev": "npm run build:client && wrangler dev",
-    "start": "npm run build:client && wrangler dev",
+    "deploy": "wrangler deploy",
+    "start": "vite",
     "test": "vitest",
     "cf-typegen": "wrangler types"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.4.3",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.5.2",
+    "vite": "^8.4.4",
     "vitest": "~5.0.3",
     "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "konva": "^10.14.0",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-konva": "^19.3.2",
+    "tailwind-merge": "^3.7.3",
+    "zustand": "^5.1.0"
   }
 }

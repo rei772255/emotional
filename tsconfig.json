@@ -41,6 +41,6 @@
 			"node"
 		]
 	},
-	"exclude": ["test", "src/client"],
-	"include": ["worker-configuration.d.ts", "src/**/*.ts"]
+	"exclude": ["test", "src/client", "src/components", "src/hooks", "src/lib", "src/store", "src/types"],
+	"include": ["worker-configuration.d.ts", "src/index.ts"]
 }
