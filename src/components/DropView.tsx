@@ -13,7 +13,8 @@ const COLORS = ["#0f172a", "#f43f5e", "#f59e0b", "#10b981", "#0ea5e9", "#8b5cf6"
 interface Result {
 	id: string;
 	image: string;
-	usedAi: boolean;
+	/** AI を使おうとして失敗し、簡易版になった */
+	fallback: boolean;
 }
 
 export function DropView() {
@@ -21,7 +22,7 @@ export function DropView() {
 	const lastRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
 	const historyRef = useRef<ImageData[]>([]);
 	/** 投稿に失敗しても AI 変換をやり直さないために取っておく */
-	const stickerRef = useRef<{ style: string; image: string; usedAi: boolean } | null>(null);
+	const stickerRef = useRef<{ key: string; image: string; fallback: boolean } | null>(null);
 
 	const [color, setColor] = useState(COLORS[0]);
 	const [strokes, setStrokes] = useState(0);
@@ -31,6 +32,7 @@ export function DropView() {
 	const [result, setResult] = useState<Result | null>(null);
 
 	const style = useSoraStore((s) => s.dropStyle);
+	const useAi = useSoraStore((s) => s.dropUseAi);
 	const visibility = useSoraStore((s) => s.dropVisibility);
 	const groups = useSoraStore((s) => s.groups);
 	const activeGroupId = useSoraStore((s) => s.activeGroupId);
@@ -121,14 +123,19 @@ export function DropView() {
 		if (!canvas || !position || busy || needsGroup) return;
 		setNotice(null);
 		try {
-			let sticker = stickerRef.current?.style === style ? stickerRef.current : null;
+			const key = useAi ? style : "plain";
+			let sticker = stickerRef.current?.key === key ? stickerRef.current : null;
 			if (!sticker) {
-				setBusy("AIが変身させています…");
-				try {
-					const { image } = await stylizeSketch(sketchForAi(canvas), style);
-					sticker = { style, image: await stickerFromAi(image), usedAi: true };
-				} catch {
-					sticker = { style, image: stickerFromSketch(canvas), usedAi: false };
+				if (useAi) {
+					setBusy("AIが変身させています…");
+					try {
+						const { image } = await stylizeSketch(sketchForAi(canvas), style);
+						sticker = { key, image: await stickerFromAi(image), fallback: false };
+					} catch {
+						sticker = { key, image: stickerFromSketch(canvas), fallback: true };
+					}
+				} else {
+					sticker = { key, image: stickerFromSketch(canvas), fallback: false };
 				}
 				stickerRef.current = sticker;
 			}
@@ -142,7 +149,7 @@ export function DropView() {
 				visibility,
 				friendCode: group?.code ?? "",
 			});
-			setResult({ id: pin.id, image: sticker.image, usedAi: sticker.usedAi });
+			setResult({ id: pin.id, image: sticker.image, fallback: sticker.fallback });
 			upsertPin(pin);
 			collectItem({ ...pin, message: message.trim(), style, image: sticker.image });
 		} catch (error) {
@@ -173,7 +180,7 @@ export function DropView() {
 					<img src={result.image} alt="できたスタンプ" className="w-64 max-w-full" />
 					<p className="text-center text-xs text-slate-500">
 						{UNLOCK_RADIUS_M}m以内に来た人だけが見られます
-						{!result.usedAi && "（AI変換できなかったので、白フチの簡易版で置きました）"}
+						{result.fallback && "（AI変換できなかったので、白フチの簡易版で置きました）"}
 					</p>
 					<StampActions image={result.image} />
 					<div className="grid w-full grid-cols-3 gap-1.5">
@@ -248,21 +255,38 @@ export function DropView() {
 					</div>
 				</div>
 
-				<div className="grid grid-cols-4 gap-1.5">
-					{STYLES.map((s) => (
-						<button
-							key={s.id}
-							type="button"
-							onClick={() => setDropPrefs({ dropStyle: s.id })}
-							className={`rounded-xl py-1.5 text-[11px] font-bold cursor-pointer ${
-								style === s.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
-							}`}
-						>
-							<span className="block text-lg">{s.emoji}</span>
-							{s.label}
-						</button>
-					))}
-				</div>
+				<label className="flex items-center justify-between rounded-xl bg-white px-3 py-2.5 cursor-pointer">
+					<span>
+						<span className="block text-sm font-bold text-slate-800">✨ AIで変身させる</span>
+						<span className="block text-xs text-slate-500">
+							{useAi ? "線画をスタイルに合わせて描き直します" : "描いた絵に白フチを付けるだけ"}
+						</span>
+					</span>
+					<input
+						type="checkbox"
+						checked={useAi}
+						onChange={(e) => setDropPrefs({ dropUseAi: e.target.checked })}
+						className="h-5 w-5 accent-sky-500"
+					/>
+				</label>
+
+				{useAi && (
+					<div className="grid grid-cols-4 gap-1.5">
+						{STYLES.map((s) => (
+							<button
+								key={s.id}
+								type="button"
+								onClick={() => setDropPrefs({ dropStyle: s.id })}
+								className={`rounded-xl py-1.5 text-[11px] font-bold cursor-pointer ${
+									style === s.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
+								}`}
+							>
+								<span className="block text-lg">{s.emoji}</span>
+								{s.label}
+							</button>
+						))}
+					</div>
+				)}
 
 				<div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
 					{(
@@ -324,7 +348,7 @@ export function DropView() {
 					className="h-13"
 				>
 					{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MapPin className="h-5 w-5" />}
-					{busy ?? (position ? "変身させてここに置く" : "現在地を確認中…")}
+					{busy ?? (position ? (useAi ? "変身させてここに置く" : "ここに置く") : "現在地を確認中…")}
 				</Button>
 			</div>
 

@@ -13,7 +13,6 @@ import {
 	Moon,
 	PenTool,
 	Redo2,
-	Send,
 	Sparkles,
 	Sticker,
 	Sun,
@@ -107,7 +106,6 @@ export function DrawStudioView() {
 	const stampNodeRefs = useRef<Map<string, Konva.Image>>(new Map());
 
 	const [stageSize, setStageSize] = useState({ width: 360, height: 420 });
-	const [postedNotice, setPostedNotice] = useState(false);
 	const [creatorOpen, setCreatorOpen] = useState(false);
 	const [photoBackgroundUrl, setPhotoBackgroundUrl] = useState<string | null>(null);
 	const [capturedPhoto, setCapturedPhoto] = useState<CapturedPhotoResult | null>(null);
@@ -147,8 +145,6 @@ export function DrawStudioView() {
 	const undo = useSoraStore((s) => s.undo);
 	const redo = useSoraStore((s) => s.redo);
 	const clearCanvas = useSoraStore((s) => s.clearCanvas);
-	const addLocalPost = useSoraStore((s) => s.addLocalPost);
-	const setActiveTab = useSoraStore((s) => s.setActiveTab);
 
 	// IndexedDB から自作スタンプを読み込み
 	useEffect(() => {
@@ -397,42 +393,6 @@ export function DrawStudioView() {
 		stopCamera();
 	};
 
-	const submitPostToFeed = (title: string, imageUrl: string) => {
-		const tags = ["SORA"];
-		if (cameraStatus === "active" || photoBackgroundUrl) tags.push("フォト");
-		if (placedStamps.length > 0) tags.push("スタンプ");
-		if (strokes.length > 0) tags.push("ドローイング");
-
-		addLocalPost({
-			title,
-			caption: `ストローク ${strokes.length}本 / スタンプ ${placedStamps.length}個で作成しました。`,
-			tags,
-			imageDataUrl: imageUrl,
-			strokeCount: strokes.length,
-			stampCount: placedStamps.length,
-		});
-		setCapturedPhoto(null);
-		setPostedNotice(true);
-		setTimeout(() => {
-			setPostedNotice(false);
-			setActiveTab("home");
-		}, 650);
-	};
-
-	// 現在のキャンバスをローカルフィードへ飾る
-	const handlePostToLocalFeed = () => {
-		if (!hasContent && cameraStatus !== "active") return;
-		const result = buildCompositeCanvas();
-		if (!result) return;
-		const defaultTitle =
-			cameraStatus === "active" || photoBackgroundUrl
-				? "SORA フォト作品"
-				: placedStamps.length > 0
-					? "スタンプ＆アート作品"
-					: "マイキャンバス作品";
-		submitPostToFeed(defaultTitle, result.compositeCanvas.toDataURL("image/png"));
-	};
-
 	const showVideoLayer = cameraStatus === "active" && settings.canvasBackdrop === "camera";
 	const showPhotoBgLayer = !showVideoLayer && photoBackgroundUrl !== null;
 	const backdropClass =
@@ -530,16 +490,6 @@ export function DrawStudioView() {
 					>
 						<Aperture className="h-3.5 w-3.5 text-sky-600" />
 						<span className="hidden sm:inline">写真を撮る</span>
-					</Button>
-					<Button
-						size="sm"
-						variant="secondary"
-						onClick={handlePostToLocalFeed}
-						disabled={!hasContent && cameraStatus !== "active"}
-						className="ml-0.5 bg-sky-50 text-sky-700 hover:bg-sky-100"
-					>
-						{postedNotice ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-						{postedNotice ? "追加済み" : "フィードへ"}
 					</Button>
 				</div>
 			</div>
@@ -891,7 +841,6 @@ export function DrawStudioView() {
 				photo={capturedPhoto}
 				onClose={() => setCapturedPhoto(null)}
 				onUseAsBackground={handleUsePhotoAsBackground}
-				onPostToFeed={submitPostToFeed}
 			/>
 		</div>
 	);

@@ -4,7 +4,6 @@ import { CollectionPanel } from "@/components/CollectionPanel";
 import { BottomSheet } from "@/components/BottomSheet";
 import { DrawStudioView } from "@/components/DrawStudioView";
 import { DropView } from "@/components/DropView";
-import { HomeView } from "@/components/HomeView";
 import { MapView } from "@/components/MapView";
 import { MenuPanel } from "@/components/MenuPanel";
 import { SettingsView } from "@/components/SettingsView";
@@ -18,7 +17,6 @@ const TITLES: Record<AppTab, string> = {
 	drop: "落書きして置く",
 	collection: "コレクション",
 	studio: "空中描画",
-	home: "マイギャラリー",
 };
 
 export function App() {
@@ -89,7 +87,6 @@ export function App() {
 						{activeTab === "collection" && <CollectionPanel />}
 						{/* カメラを回し続けないよう、シートを閉じたら外す */}
 						{activeTab === "studio" && sheetOpen && <DrawStudioView />}
-						{activeTab === "home" && <HomeView />}
 					</div>
 				</div>
 			</BottomSheet>

@@ -1,4 +1,4 @@
-export type AppTab = "map" | "drop" | "collection" | "studio" | "home";
+export type AppTab = "map" | "drop" | "collection" | "studio";
 
 export type StudioMode = "draw" | "stamp";
 
@@ -48,20 +48,6 @@ export interface LocalProfile {
 	avatarEmoji: string;
 	/** 端末の写真から作ったアイコン。あれば絵文字より優先 */
 	avatarImage?: string;
-}
-
-export interface LocalPost {
-	id: string;
-	title: string;
-	caption: string;
-	tags: string[];
-	createdAt: string;
-	liked: boolean;
-	likes: number;
-	imageDataUrl: string;
-	strokeCount: number;
-	stampCount?: number;
-	isSample?: boolean;
 }
 
 export interface AppSettings {

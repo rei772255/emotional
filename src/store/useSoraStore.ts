@@ -17,70 +17,12 @@ import type {
 	CanvasSnapshot,
 	FriendGroup,
 	GeoPosition,
-	LocalPost,
 	LocalProfile,
 	PlacedStampItem,
 	StampAsset,
 	StrokeLine,
 	StudioMode,
 } from "@/types/sora";
-
-function createSampleSvg(bg: string, accent1: string, accent2: string, label: string): string {
-	const svg = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="${bg}"/>
-      <stop offset="100%" stop-color="#ffffff"/>
-    </linearGradient>
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-  <rect width="640" height="480" fill="url(#bg)"/>
-  <path d="M90 310 C170 140, 290 120, 340 240 C390 360, 500 290, 560 150"
-    fill="none" stroke="${accent1}" stroke-width="18" stroke-linecap="round" filter="url(#glow)"/>
-  <path d="M130 350 C220 260, 320 330, 440 210 C490 160, 540 200, 580 180"
-    fill="none" stroke="${accent2}" stroke-width="10" stroke-linecap="round" opacity="0.85"/>
-  <circle cx="520" cy="120" r="28" fill="${accent2}" opacity="0.25"/>
-  <circle cx="150" cy="140" r="18" fill="${accent1}" opacity="0.22"/>
-  <text x="36" y="440" font-family="sans-serif" font-size="22" font-weight="700" fill="#334155" opacity="0.55">${label}</text>
-</svg>`.trim();
-	return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-const INITIAL_POSTS: LocalPost[] = [
-	{
-		id: "sample-1",
-		title: "空に描いたひかりの線",
-		caption: "人差し指だけで描いたネオンのライン。カメラに重ねると空中に浮かんで見える！",
-		tags: ["SORA", "空中描画", "ネオンペン"],
-		createdAt: "今日 14:20",
-		liked: true,
-		likes: 12,
-		imageDataUrl: createSampleSvg("#e0f2fe", "#0ea5e9", "#f472b6", "SORA AIR DRAW"),
-		strokeCount: 8,
-		stampCount: 0,
-		isSample: true,
-	},
-	{
-		id: "sample-2",
-		title: "パステルスケッチメモ",
-		caption: "マーカーとクレヨンを重ねてみた。ローカル専用だから気楽に落書きできる。",
-		tags: ["マイアート", "スケッチ"],
-		createdAt: "昨日 21:05",
-		liked: false,
-		likes: 5,
-		imageDataUrl: createSampleSvg("#fef3c7", "#f59e0b", "#38bdf8", "PASTEL NOTE"),
-		strokeCount: 14,
-		stampCount: 2,
-		isSample: true,
-	},
-];
 
 const DEFAULT_PROFILE: LocalProfile = {
 	displayName: "わたしのSORA",
@@ -138,10 +80,12 @@ interface SoraState {
 
 	// 落書きドロップの前回の選択 (persisted)
 	dropStyle: StyleId;
+	/** false のときは AI を使わず、線画に白フチを付けるだけ */
+	dropUseAi: boolean;
 	dropVisibility: Visibility;
 	activeGroupId: string | null;
 	setDropPrefs: (
-		patch: Partial<Pick<SoraState, "dropStyle" | "dropVisibility" | "activeGroupId">>
+		patch: Partial<Pick<SoraState, "dropStyle" | "dropUseAi" | "dropVisibility" | "activeGroupId">>
 	) => void;
 
 	// Local Profile & Settings (persisted to localStorage)
@@ -149,12 +93,6 @@ interface SoraState {
 	updateProfile: (patch: Partial<LocalProfile>) => void;
 	settings: AppSettings;
 	updateSettings: (patch: Partial<AppSettings>) => void;
-
-	// Local SNS-style Feed
-	posts: LocalPost[];
-	toggleLike: (postId: string) => void;
-	addLocalPost: (post: Omit<LocalPost, "id" | "createdAt" | "liked" | "likes">) => void;
-	deleteLocalPost: (postId: string) => void;
 
 	// Drawing Tool State (Phase 2)
 	tool: BrushTool;
@@ -290,6 +228,7 @@ export const useSoraStore = create<SoraState>()(
 				})),
 
 			dropStyle: "yurukawa",
+			dropUseAi: true,
 			dropVisibility: "public",
 			activeGroupId: null,
 			setDropPrefs: (patch) => set(patch),
@@ -304,38 +243,6 @@ export const useSoraStore = create<SoraState>()(
 			updateSettings: (patch) =>
 				set((state) => ({
 					settings: { ...state.settings, ...patch },
-				})),
-
-			posts: INITIAL_POSTS,
-			toggleLike: (postId) =>
-				set((state) => ({
-					posts: state.posts.map((post) =>
-						post.id === postId
-							? {
-									...post,
-									liked: !post.liked,
-									likes: post.liked ? Math.max(0, post.likes - 1) : post.likes + 1,
-								}
-							: post
-					),
-				})),
-			addLocalPost: (post) =>
-				set((state) => {
-					const now = new Date();
-					const hh = String(now.getHours()).padStart(2, "0");
-					const mm = String(now.getMinutes()).padStart(2, "0");
-					const newPost: LocalPost = {
-						...post,
-						id: `post-${Date.now()}`,
-						createdAt: `今日 ${hh}:${mm}`,
-						liked: false,
-						likes: 0,
-					};
-					return { posts: [newPost, ...state.posts] };
-				}),
-			deleteLocalPost: (postId) =>
-				set((state) => ({
-					posts: state.posts.filter((p) => p.id !== postId),
 				})),
 
 			tool: "pen",
@@ -562,12 +469,12 @@ export const useSoraStore = create<SoraState>()(
 			storage: createJSONStorage(() => localStorage),
 			partialize: (state) => ({
 				dropStyle: state.dropStyle,
+				dropUseAi: state.dropUseAi,
 				dropVisibility: state.dropVisibility,
 				activeGroupId: state.activeGroupId,
 				groups: state.groups,
 				profile: state.profile,
 				settings: state.settings,
-				posts: state.posts,
 				tool: state.tool,
 				color: state.color,
 				strokeWidth: state.strokeWidth,
