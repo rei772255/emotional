@@ -68,9 +68,17 @@ describe("drops API", () => {
 		const id = await drop({ visibility: "friends", friendCode: "きょうだい" });
 		expect((await search()).some((p) => p.id === id)).toBe(false);
 		expect((await api(`/drops/${id}/unlock`, HERE)).status).toBe(404);
-		expect((await search({ friendCode: "きょうだい" })).some((p) => p.id === id)).toBe(true);
-		const opened = await api(`/drops/${id}/unlock`, { ...HERE, friendCode: "きょうだい" });
+		expect((await search({ friendCodes: ["きょうだい"] })).some((p) => p.id === id)).toBe(true);
+		const opened = await api(`/drops/${id}/unlock`, { ...HERE, friendCodes: ["ぜんぜん違う", "きょうだい"] });
 		expect(opened.status).toBe(200);
+	});
+
+	it("別の合言葉では見えない", async () => {
+		const id = await drop({ visibility: "friends", friendCode: "やきゅうぶ" });
+		expect((await search({ friendCodes: ["きょうだい"] })).some((p) => p.id === id)).toBe(false);
+		expect((await search({ friendCodes: ["きょうだい", "やきゅうぶ"] })).some((p) => p.id === id)).toBe(
+			true
+		);
 	});
 
 	it("削除できるのは置いた端末だけ", async () => {

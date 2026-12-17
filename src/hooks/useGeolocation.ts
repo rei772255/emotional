@@ -1,32 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useSoraStore } from "@/store/useSoraStore";
 
-export interface GeoPosition {
-	lat: number;
-	lng: number;
-	accuracy: number;
-}
-
-/** 画面を開いている間、現在地を追いかける */
-export function useGeolocation() {
-	const [position, setPosition] = useState<GeoPosition | null>(null);
-	const [error, setError] = useState<string | null>(null);
+/** アプリ全体で 1 回だけ呼び、現在地をストアに入れ続ける */
+export function useGeolocationWatcher() {
+	const setGeo = useSoraStore((s) => s.setGeo);
 
 	useEffect(() => {
 		if (!navigator.geolocation || !window.isSecureContext) {
-			setError("位置情報は HTTPS か localhost で開くと使えます");
+			setGeo(null, "位置情報は HTTPS か localhost で開くと使えます");
 			return;
 		}
 		const id = navigator.geolocation.watchPosition(
-			({ coords }) => {
-				setPosition({
-					lat: coords.latitude,
-					lng: coords.longitude,
-					accuracy: coords.accuracy,
-				});
-				setError(null);
-			},
+			({ coords }) =>
+				setGeo({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }, null),
 			(e) =>
-				setError(
+				setGeo(
+					null,
 					e.code === e.PERMISSION_DENIED
 						? "位置情報の利用を許可してください"
 						: "現在地を取得できません"
@@ -34,7 +23,5 @@ export function useGeolocation() {
 			{ enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
 		);
 		return () => navigator.geolocation.clearWatch(id);
-	}, []);
-
-	return { position, error };
+	}, [setGeo]);
 }

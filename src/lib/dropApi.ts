@@ -47,10 +47,18 @@ export const createDrop = (
 	}
 ) => call<DropPin>("/drops", input);
 
-export const searchDrops = (position: Position, friendCode: string) =>
-	call<{ pins: DropPin[] }>("/drops/search", { lat: position.lat, lng: position.lng, friendCode });
+export const searchDrops = (position: Position, friendCodes: string[]) =>
+	call<{ pins: DropPin[] }>("/drops/search", {
+		lat: position.lat,
+		lng: position.lng,
+		friendCodes,
+	});
 
-export const unlockDrop = (id: string, position: Position, friendCode: string) =>
-	call<UnlockedDrop>(`/drops/${id}/unlock`, { lat: position.lat, lng: position.lng, friendCode });
+export const unlockDrop = (id: string, position: Position, friendCodes: string[]) =>
+	call<UnlockedDrop>(`/drops/${id}/unlock`, {
+		lat: position.lat,
+		lng: position.lng,
+		friendCodes,
+	});
 
 export const deleteDrop = (id: string) => call<void>(`/drops/${id}`, undefined, "DELETE");

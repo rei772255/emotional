@@ -1,4 +1,5 @@
 import { Heart, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
@@ -18,9 +19,7 @@ export function HomeView() {
 			{/* プロフィール風ヘッダーカード */}
 			<Card className="overflow-hidden border-sky-100 bg-gradient-to-br from-sky-50 via-white to-indigo-50/40">
 				<CardContent className="flex items-center gap-3.5 p-4">
-					<div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-xs ring-1 ring-sky-100">
-						{profile.avatarEmoji}
-					</div>
+					<Avatar profile={profile} className="h-14 w-14 shrink-0 rounded-2xl bg-white text-2xl shadow-xs ring-1 ring-sky-100" />
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2">
 							<h2 className="truncate text-base font-bold text-slate-900">
@@ -92,9 +91,7 @@ export function HomeView() {
 						<Card key={post.id} className="overflow-hidden">
 							<CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
 								<div className="flex items-center gap-2.5">
-									<div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-lg ring-1 ring-sky-100">
-										{profile.avatarEmoji}
-									</div>
+									<Avatar profile={profile} className="h-9 w-9 rounded-full bg-sky-50 text-lg ring-1 ring-sky-100" />
 									<div>
 										<div className="flex items-center gap-1.5">
 											<span className="text-sm font-bold text-slate-900">

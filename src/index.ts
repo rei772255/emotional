@@ -1,6 +1,7 @@
 import {
 	distanceMeters,
 	FRIEND_CODE_MIN,
+	MAX_FRIEND_CODES,
 	MESSAGE_MAX,
 	STYLES,
 	UNLOCK_RADIUS_M,
@@ -50,6 +51,12 @@ async function friendHash(code: unknown): Promise<string | null> {
 	if (typeof code !== "string") return null;
 	const normalized = code.normalize("NFKC").trim().toLowerCase();
 	return normalized.length >= FRIEND_CODE_MIN ? sha256(`friend:${normalized}`) : null;
+}
+
+async function friendHashes(codes: unknown): Promise<string[]> {
+	if (!Array.isArray(codes)) return [];
+	const hashes = await Promise.all(codes.slice(0, MAX_FRIEND_CODES).map(friendHash));
+	return hashes.filter((hash): hash is string => hash !== null);
 }
 
 async function ownerHash(request: Request): Promise<string | null> {
@@ -206,11 +213,11 @@ async function searchDrops(request: Request, env: Env) {
 	const body = await readJson(request);
 	const { lat, lng } = readPosition(body);
 	const owner = await ownerHash(request);
-	const friends = await friendHash(body.friendCode);
+	const friends = await friendHashes(body.friendCodes);
 	const { results } = await env.DB.prepare(
 		`SELECT id, lat, lng, visibility, owner_hash, created_at FROM drops
 		 WHERE lat BETWEEN ?1 AND ?2 AND lng BETWEEN ?3 AND ?4
-		   AND (visibility = 'public' OR friend_hash = ?5 OR owner_hash = ?6)
+		   AND (visibility = 'public' OR friend_hash IN (SELECT value FROM json_each(?5)) OR owner_hash = ?6)
 		 ORDER BY created_at DESC LIMIT 200`
 	)
 		.bind(
@@ -218,7 +225,7 @@ async function searchDrops(request: Request, env: Env) {
 			lat + SEARCH_SPAN_DEG,
 			lng - SEARCH_SPAN_DEG,
 			lng + SEARCH_SPAN_DEG,
-			friends,
+			JSON.stringify(friends),
 			owner
 		)
 		.all<PinRow>();
@@ -230,11 +237,12 @@ async function unlockDrop(request: Request, env: Env, id: string) {
 	const body = await readJson(request);
 	const position = readPosition(body);
 	const owner = await ownerHash(request);
-	const friends = await friendHash(body.friendCode);
+	const friends = await friendHashes(body.friendCodes);
 	const row = await env.DB.prepare("SELECT * FROM drops WHERE id = ?").bind(id).first<DropRow>();
 	const allowed =
 		row &&
-		(row.visibility === "public" || row.owner_hash === owner || row.friend_hash === friends);
+		(row.visibility === "public" || row.owner_hash === owner ||
+			(row.friend_hash !== null && friends.includes(row.friend_hash)));
 	if (!allowed) throw new HttpError(404, "スタンプが見つかりません");
 	const distance = distanceMeters(position, row);
 	if (distance > UNLOCK_RADIUS_M) {

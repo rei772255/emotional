@@ -2,11 +2,9 @@ import { Loader2, MapPin, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { StampActions } from "@/components/StampActions";
 import { Button } from "@/components/ui/button";
-import { useGeolocation } from "@/hooks/useGeolocation";
 import { createDrop, deleteDrop, stylizeSketch } from "@/lib/dropApi";
-import { deleteCollectionItem, saveCollectionItem } from "@/lib/soraDb";
 import { sketchForAi, stickerFromAi, stickerFromSketch } from "@/lib/sticker";
-import { FRIEND_CODE_MIN, MESSAGE_MAX, STYLES, UNLOCK_RADIUS_M } from "@/shared/drops";
+import { MESSAGE_MAX, STYLES, UNLOCK_RADIUS_M } from "@/shared/drops";
 import { useSoraStore } from "@/store/useSoraStore";
 
 const CANVAS_SIZE = 640;
@@ -34,12 +32,20 @@ export function DropView() {
 
 	const style = useSoraStore((s) => s.dropStyle);
 	const visibility = useSoraStore((s) => s.dropVisibility);
-	const friendCode = useSoraStore((s) => s.friendCode);
+	const groups = useSoraStore((s) => s.groups);
+	const activeGroupId = useSoraStore((s) => s.activeGroupId);
 	const setDropPrefs = useSoraStore((s) => s.setDropPrefs);
 	const setActiveTab = useSoraStore((s) => s.setActiveTab);
-	const { position, error: geoError } = useGeolocation();
+	const setSettingsOpen = useSoraStore((s) => s.setSettingsOpen);
+	const position = useSoraStore((s) => s.position);
+	const geoError = useSoraStore((s) => s.geoError);
+	const upsertPin = useSoraStore((s) => s.upsertPin);
+	const removePin = useSoraStore((s) => s.removePin);
+	const collectItem = useSoraStore((s) => s.collectItem);
+	const discardItem = useSoraStore((s) => s.discardItem);
 
-	const needsCode = visibility === "friends" && friendCode.trim().length < FRIEND_CODE_MIN;
+	const group = groups.find((g) => g.id === activeGroupId) ?? groups[0] ?? null;
+	const needsGroup = visibility === "friends" && !group;
 
 	// 描き足したら変換し直す
 	useEffect(() => {
@@ -112,7 +118,7 @@ export function DropView() {
 	/** 変換から現在地への投稿までを 1 タップで行う */
 	const handleDrop = async () => {
 		const canvas = canvasRef.current;
-		if (!canvas || !position || busy || needsCode) return;
+		if (!canvas || !position || busy || needsGroup) return;
 		setNotice(null);
 		try {
 			let sticker = stickerRef.current?.style === style ? stickerRef.current : null;
@@ -134,15 +140,11 @@ export function DropView() {
 				style,
 				message: message.trim(),
 				visibility,
-				friendCode,
+				friendCode: group?.code ?? "",
 			});
 			setResult({ id: pin.id, image: sticker.image, usedAi: sticker.usedAi });
-			await saveCollectionItem({
-				...pin,
-				message: message.trim(),
-				style,
-				image: sticker.image,
-			}).catch(() => {});
+			upsertPin(pin);
+			collectItem({ ...pin, message: message.trim(), style, image: sticker.image });
 		} catch (error) {
 			setNotice(error instanceof Error ? error.message : "置けませんでした");
 		} finally {
@@ -154,7 +156,8 @@ export function DropView() {
 		if (!result) return;
 		try {
 			await deleteDrop(result.id);
-			await deleteCollectionItem(result.id).catch(() => {});
+			discardItem(result.id);
+			removePin(result.id);
 			setResult(null);
 			setNotice("取り消しました");
 		} catch (error) {
@@ -265,7 +268,7 @@ export function DropView() {
 					{(
 						[
 							["public", "🌏 みんなに公開"],
-							["friends", "🔑 合言葉の仲間だけ"],
+							["friends", "🔑 グループだけ"],
 						] as const
 					).map(([id, label]) => (
 						<button
@@ -280,16 +283,31 @@ export function DropView() {
 						</button>
 					))}
 				</div>
-				{visibility === "friends" && (
-					<input
-						type="text"
-						value={friendCode}
-						onChange={(e) => setDropPrefs({ friendCode: e.target.value })}
-						placeholder={`合言葉（${FRIEND_CODE_MIN}文字以上・相手にも教える）`}
-						maxLength={32}
-						className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-sky-400"
-					/>
-				)}
+				{visibility === "friends" &&
+					(groups.length === 0 ? (
+						<button
+							type="button"
+							onClick={() => setSettingsOpen(true)}
+							className="rounded-xl bg-amber-50 px-3 py-2.5 text-left text-xs font-semibold text-amber-800 cursor-pointer"
+						>
+							グループがありません。設定でグループのあいことばを作る →
+						</button>
+					) : (
+						<div className="flex flex-wrap gap-1.5">
+							{groups.map((g) => (
+								<button
+									key={g.id}
+									type="button"
+									onClick={() => setDropPrefs({ activeGroupId: g.id })}
+									className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
+										group?.id === g.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
+									}`}
+								>
+									{g.name}
+								</button>
+							))}
+						</div>
+					))}
 				<input
 					type="text"
 					value={message}
@@ -302,7 +320,7 @@ export function DropView() {
 				<Button
 					size="lg"
 					onClick={() => void handleDrop()}
-					disabled={strokes === 0 || !position || busy !== null || needsCode}
+					disabled={strokes === 0 || !position || busy !== null || needsGroup}
 					className="h-13"
 				>
 					{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MapPin className="h-5 w-5" />}

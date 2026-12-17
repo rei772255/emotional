@@ -443,7 +443,7 @@ export function DrawStudioView() {
 				: "bg-white";
 
 	return (
-		<div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-2 px-2.5 pb-[76px] pt-2">
+		<div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-2 px-2.5 pb-3 pt-2">
 			{/* 上部アクションバー */}
 			<div className="flex flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-slate-200/80 bg-white px-2.5 py-2 shadow-xs">
 				<div className="flex items-center gap-1.5">
