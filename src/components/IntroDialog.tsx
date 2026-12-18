@@ -29,7 +29,7 @@ export function IntroDialog() {
 			<div className="flex w-full max-w-sm flex-col gap-4 rounded-2xl bg-white p-5">
 				<div className="text-center">
 					<h2 className="text-lg font-extrabold text-slate-900">落書きを、その場所に置こう</h2>
-					<p className="mt-1 text-xs text-slate-500">友だちが現地に来たときに、思い出をその場に残そう</p>
+					<p className="mt-1 text-xs text-slate-500">思い出を残そう</p>
 				</div>
 				<ol className="flex flex-col gap-2.5">
 					{STEPS.map((step, index) => (
