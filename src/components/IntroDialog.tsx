@@ -24,7 +24,7 @@ export function IntroDialog() {
 			className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4"
 			role="dialog"
 			aria-modal="true"
-			aria-label="SORAの使い方"
+			aria-label="Map onの使い方"
 		>
 			<div className="flex w-full max-w-sm flex-col gap-4 rounded-2xl bg-white p-5">
 				<div className="text-center">

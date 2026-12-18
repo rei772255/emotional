@@ -5,8 +5,8 @@ import type { DropPin, StyleId, UnlockedDrop, Visibility } from "@/shared/drops"
 import type { AppTab, FriendGroup, GeoPosition, LocalProfile } from "@/types/sora";
 
 const DEFAULT_PROFILE: LocalProfile = {
-	displayName: "わたしのSORA",
-	handle: "@my_sora",
+	displayName: "わたしのMap on",
+	handle: "@my_mapon",
 	bio: "落書きをスタンプにして、街に置いていく。",
 	avatarEmoji: "☁️",
 };

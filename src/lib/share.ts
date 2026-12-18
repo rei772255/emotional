@@ -1,12 +1,12 @@
 async function toFile(dataUrl: string): Promise<File> {
 	const blob = await (await fetch(dataUrl)).blob();
-	return new File([blob], "sora-stamp.png", { type: "image/png" });
+	return new File([blob], "mapon-stamp.png", { type: "image/png" });
 }
 
 export function downloadStamp(dataUrl: string) {
 	const a = document.createElement("a");
 	a.href = dataUrl;
-	a.download = "sora-stamp.png";
+	a.download = "mapon-stamp.png";
 	document.body.appendChild(a);
 	a.click();
 	a.remove();

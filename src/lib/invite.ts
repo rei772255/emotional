@@ -33,10 +33,10 @@ export function clearInvite() {
 /** 共有シートで招待リンクを送る。使えない端末ではリンクをコピーする */
 export async function shareInvite(group: Invite): Promise<string | null> {
 	const url = inviteUrl(group);
-	const text = `SORAの「${group.name}」に参加しよう。同じ場所に行くと、置いてあるスタンプが見られるよ`;
+	const text = `Map onの「${group.name}」に参加しよう。同じ場所に行くと、置いてあるスタンプが見られるよ`;
 	if (navigator.share) {
 		try {
-			await navigator.share({ title: "SORAへの招待", text, url });
+			await navigator.share({ title: "Map onへの招待", text, url });
 			return null;
 		} catch (error) {
 			if (error instanceof DOMException && error.name === "AbortError") return null;

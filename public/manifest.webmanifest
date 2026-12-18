@@ -1,6 +1,6 @@
 {
-	"name": "SORA",
-	"short_name": "SORA",
+	"name": "Map on",
+	"short_name": "Map on",
 	"description": "落書きをスタンプにして、その場所に置く",
 	"start_url": "/",
 	"display": "standalone",
