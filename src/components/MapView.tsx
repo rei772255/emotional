@@ -54,14 +54,11 @@ export function MapView() {
 			[43.0621, 141.3544],
 			13
 		);
-		L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-				maxZoom: 19,
-				subdomains: "abcd",
-			}).addTo(map);
+		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
 		// 下はメニューシートで隠れるので、著作権表示は左上に置く
 		L.control
 			.attribution({ position: "topleft", prefix: false })
-			.addAttribution("&copy; OpenStreetMap contributors &copy; CARTO")
+			.addAttribution("&copy; OpenStreetMap contributors")
 			.addTo(map);
 		pinLayerRef.current = L.layerGroup().addTo(map);
 		meLayerRef.current = L.layerGroup().addTo(map);
