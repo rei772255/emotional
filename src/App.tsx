@@ -52,6 +52,7 @@ export function App() {
 			<BottomSheet
 				open={sheetOpen}
 				onOpenChange={setSheetOpen}
+				tall={activeTab !== "map"}
 				peek={
 					<button
 						type="button"

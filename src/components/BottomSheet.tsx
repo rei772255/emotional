@@ -12,6 +12,8 @@ interface BottomSheetProps {
 	onOpenChange: (open: boolean) => void;
 	/** 閉じているときだけ見える内容 */
 	peek: ReactNode;
+	/** true なら画面の大部分まで広げる。false はメニュー用に半分ほど */
+	tall?: boolean;
 	children: ReactNode;
 }
 
@@ -26,7 +28,7 @@ interface Drag {
 }
 
 /** iPhone のマップ風。つまみを上下にドラッグ（またはタップ）して開閉する */
-export function BottomSheet({ open, onOpenChange, peek, children }: BottomSheetProps) {
+export function BottomSheet({ open, onOpenChange, peek, tall = true, children }: BottomSheetProps) {
 	const sheetRef = useRef<HTMLDivElement | null>(null);
 	const dragRef = useRef<Drag | null>(null);
 	/** ドラッグ中だけ、開いた位置からのズレ(px)が入る */
@@ -100,8 +102,8 @@ export function BottomSheet({ open, onOpenChange, peek, children }: BottomSheetP
 			)}
 			<div
 				ref={sheetRef}
-				className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[90dvh] max-w-xl flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-slate-50 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(15,23,42,0.18)] ${
-					dragging ? "" : "transition-transform duration-300 ease-out"
+				className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex ${tall ? "h-[90dvh]" : "h-[45dvh]"} max-w-xl flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-slate-50 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(15,23,42,0.18)] ${
+					dragging ? "" : "transition-[transform,height] duration-300 ease-out"
 				}`}
 				style={{ transform }}
 			>
