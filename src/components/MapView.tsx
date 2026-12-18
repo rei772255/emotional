@@ -30,6 +30,8 @@ export function MapView() {
 
 	const [selected, setSelected] = useState<DropPin | null>(null);
 	const [busy, setBusy] = useState(false);
+	/** 周辺の検索が一度でも成功した */
+	const [loaded, setLoaded] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 
 	const position = useSoraStore((s) => s.position);
@@ -70,6 +72,7 @@ export function MapView() {
 			try {
 				const codes = useSoraStore.getState().groups.map((g) => g.code);
 				setPins((await searchDrops(at, codes)).pins);
+				setLoaded(true);
 				setNotice(null);
 			} catch (error) {
 				fetchedAtRef.current = null;
@@ -172,6 +175,14 @@ export function MapView() {
 			{message && (
 				<p className="absolute left-3 right-16 top-[calc(12px+env(safe-area-inset-top))] z-[1000] rounded-xl bg-amber-50/95 px-3 py-2 text-xs text-amber-800 shadow-md">
 					{message}
+				</p>
+			)}
+
+			{loaded && pins.length === 0 && !selected && position && (
+				<p className="absolute inset-x-3 bottom-[calc(112px+env(safe-area-inset-bottom))] z-[1000] mx-auto max-w-md rounded-2xl bg-white/95 px-4 py-3 text-center text-xs text-slate-600 shadow-lg">
+					まわりにはまだスタンプがありません。
+					<br />
+					下の「落書きして置く」で、最初の1枚を置いてみよう
 				</p>
 			)}
 

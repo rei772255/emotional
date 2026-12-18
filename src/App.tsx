@@ -4,6 +4,8 @@ import { CollectionPanel } from "@/components/CollectionPanel";
 import { BottomSheet } from "@/components/BottomSheet";
 import { DrawStudioView } from "@/components/DrawStudioView";
 import { DropView } from "@/components/DropView";
+import { IntroDialog } from "@/components/IntroDialog";
+import { InviteDialog } from "@/components/InviteDialog";
 import { MapView } from "@/components/MapView";
 import { MenuPanel } from "@/components/MenuPanel";
 import { SettingsView } from "@/components/SettingsView";
@@ -29,7 +31,8 @@ export function App() {
 	const setSettingsOpen = useSoraStore((s) => s.setSettingsOpen);
 	const hydrateCollection = useSoraStore((s) => s.hydrateCollection);
 
-	useGeolocationWatcher();
+	const introSeen = useSoraStore((s) => s.introSeen);
+	useGeolocationWatcher(introSeen);
 	useEffect(() => {
 		void hydrateCollection();
 	}, [hydrateCollection]);
@@ -93,6 +96,8 @@ export function App() {
 
 			{settingsOpen && <SettingsView />}
 			<StampDialog />
+			<IntroDialog />
+			<InviteDialog />
 		</div>
 	);
 }

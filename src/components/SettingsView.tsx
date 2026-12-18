@@ -1,9 +1,10 @@
-import { Camera, Copy, KeyRound, Plus, SlidersHorizontal, Trash2, User, X } from "lucide-react";
+import { Camera, KeyRound, Plus, Share2, SlidersHorizontal, Trash2, User, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { FRIEND_CODE_MIN } from "@/shared/drops";
+import { shareInvite } from "@/lib/invite";
+import { FRIEND_CODE_MIN, normalizeFriendCode } from "@/shared/drops";
 import { useSoraStore } from "@/store/useSoraStore";
 
 const AVATAR_OPTIONS = ["☁️", "🎨", "✨", "🌈", "🐱", "🌙", "🫧", "🚀"];
@@ -16,10 +17,6 @@ function randomCode(): string {
 		crypto.getRandomValues(new Uint8Array(6)),
 		(n) => CODE_CHARS[n % CODE_CHARS.length]
 	).join("");
-}
-
-function normalizeCode(code: string) {
-	return code.normalize("NFKC").trim().toLowerCase();
 }
 
 /** 選んだ写真を正方形に切り抜いて小さくする */
@@ -59,12 +56,12 @@ function GroupSection() {
 	const [notice, setNotice] = useState<string | null>(null);
 
 	const add = () => {
-		const normalized = normalizeCode(code);
+		const normalized = normalizeFriendCode(code);
 		if (normalized.length < FRIEND_CODE_MIN) {
 			setNotice(`あいことばは${FRIEND_CODE_MIN}文字以上にしてください`);
 			return;
 		}
-		if (groups.some((g) => normalizeCode(g.code) === normalized)) {
+		if (groups.some((g) => normalizeFriendCode(g.code) === normalized)) {
 			setNotice("そのあいことばは登録済みです");
 			return;
 		}
@@ -74,13 +71,9 @@ function GroupSection() {
 		setNotice(null);
 	};
 
-	const copy = async (value: string) => {
-		try {
-			await navigator.clipboard.writeText(value);
-			setNotice("あいことばをコピーしました。友だちに送ってください");
-		} catch {
-			setNotice(`あいことば: ${value}`);
-		}
+	const invite = async (group: { name: string; code: string }) => {
+		const result = await shareInvite(group);
+		if (result) setNotice(result);
 	};
 
 	return (
@@ -91,13 +84,13 @@ function GroupSection() {
 					グループのあいことば
 				</div>
 				<p className="text-xs text-slate-500">
-					同じあいことばを入れた人どうしだけ、そのグループのスタンプが見えます。
+					同じあいことばを入れた人どうしだけ、そのグループのスタンプが見えます。「招待」でリンクを送ると、相手はタップするだけで参加できます。
 				</p>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
 				{groups.length === 0 ? (
 					<p className="rounded-xl bg-slate-50 px-3 py-3 text-xs text-slate-400">
-						まだグループがありません。下から作るか、友だちに教えてもらったあいことばを入れてください。
+						まだグループがありません。下から作って「招待」でリンクを送るか、教えてもらったあいことばを入れてください。
 					</p>
 				) : (
 					<ul className="flex flex-col gap-2">
@@ -111,12 +104,13 @@ function GroupSection() {
 									<div className="truncate font-mono text-xs text-slate-500">{group.code}</div>
 								</div>
 								<Button
-									size="icon"
-									variant="ghost"
-									aria-label={`${group.name}のあいことばをコピー`}
-									onClick={() => void copy(group.code)}
+									size="sm"
+									variant="secondary"
+									aria-label={`${group.name}に友だちを招待`}
+									onClick={() => void invite(group)}
 								>
-									<Copy className="h-4 w-4" />
+									<Share2 className="h-3.5 w-3.5" />
+									招待
 								</Button>
 								<Button
 									size="icon"

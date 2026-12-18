@@ -54,6 +54,9 @@ interface SoraState {
 	showMenu: () => void;
 	settingsOpen: boolean;
 	setSettingsOpen: (open: boolean) => void;
+	/** 初回の説明を見たか (persisted) */
+	introSeen: boolean;
+	setIntroSeen: (seen: boolean) => void;
 
 	// 現在地 (App が見張って、画面側は読むだけ)
 	position: GeoPosition | null;
@@ -155,6 +158,8 @@ export const useSoraStore = create<SoraState>()(
 			showMenu: () => set({ activeTab: "map", sheetOpen: true }),
 			settingsOpen: false,
 			setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+			introSeen: false,
+			setIntroSeen: (introSeen) => set({ introSeen }),
 
 			position: null,
 			geoError: null,
@@ -468,6 +473,7 @@ export const useSoraStore = create<SoraState>()(
 			name: "sora-app-storage-v1",
 			storage: createJSONStorage(() => localStorage),
 			partialize: (state) => ({
+				introSeen: state.introSeen,
 				dropStyle: state.dropStyle,
 				dropUseAi: state.dropUseAi,
 				dropVisibility: state.dropVisibility,

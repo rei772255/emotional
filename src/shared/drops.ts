@@ -5,6 +5,11 @@ export const UNLOCK_RADIUS_M = 50;
 
 export const MESSAGE_MAX = 60;
 export const FRIEND_CODE_MIN = 4;
+/** 全角・半角や大文字小文字の違いを同じあいことばとして扱う */
+export function normalizeFriendCode(code: string): string {
+	return code.normalize("NFKC").trim().toLowerCase();
+}
+
 /** 1回の検索で使えるあいことばの数 */
 export const MAX_FRIEND_CODES = 20;
 

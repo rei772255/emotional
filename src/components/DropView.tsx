@@ -1,8 +1,9 @@
-import { Loader2, MapPin, RotateCcw, Undo2 } from "lucide-react";
+import { ChevronDown, Loader2, MapPin, RotateCcw, Share2, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { StampActions } from "@/components/StampActions";
 import { Button } from "@/components/ui/button";
 import { createDrop, deleteDrop, stylizeSketch } from "@/lib/dropApi";
+import { shareInvite } from "@/lib/invite";
 import { sketchForAi, stickerFromAi, stickerFromSketch } from "@/lib/sticker";
 import { MESSAGE_MAX, STYLES, UNLOCK_RADIUS_M } from "@/shared/drops";
 import { useSoraStore } from "@/store/useSoraStore";
@@ -10,25 +11,31 @@ import { useSoraStore } from "@/store/useSoraStore";
 const CANVAS_SIZE = 640;
 const COLORS = ["#0f172a", "#f43f5e", "#f59e0b", "#10b981", "#0ea5e9", "#8b5cf6"];
 
-interface Result {
-	id: string;
+interface Sticker {
 	image: string;
 	/** AI を使おうとして失敗し、簡易版になった */
 	fallback: boolean;
+}
+
+interface Result extends Sticker {
+	id: string;
+	/** 「グループだけ」で置いたときの、置き先のグループ */
+	group: { name: string; code: string } | null;
 }
 
 export function DropView() {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 	const lastRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
 	const historyRef = useRef<ImageData[]>([]);
-	/** 投稿に失敗しても AI 変換をやり直さないために取っておく */
-	const stickerRef = useRef<{ key: string; image: string; fallback: boolean } | null>(null);
 
 	const [color, setColor] = useState(COLORS[0]);
 	const [strokes, setStrokes] = useState(0);
 	const [message, setMessage] = useState("");
+	const [optionsOpen, setOptionsOpen] = useState(false);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	/** AI 変換の仕上がり。確認してから置く */
+	const [preview, setPreview] = useState<Sticker | null>(null);
 	const [result, setResult] = useState<Result | null>(null);
 
 	const style = useSoraStore((s) => s.dropStyle);
@@ -48,11 +55,13 @@ export function DropView() {
 
 	const group = groups.find((g) => g.id === activeGroupId) ?? groups[0] ?? null;
 	const needsGroup = visibility === "friends" && !group;
+	const styleInfo = STYLES.find((s) => s.id === style) ?? STYLES[0];
+	const showOptions = optionsOpen;
 
-	// 描き足したら変換し直す
+	// 前回「グループだけ」にしたままグループがなくなっていたら、直せるよう開いておく
 	useEffect(() => {
-		stickerRef.current = null;
-	}, [strokes]);
+		if (needsGroup) setOptionsOpen(true);
+	}, [needsGroup]);
 
 	const context = () => canvasRef.current!.getContext("2d", { willReadFrequently: true })!;
 
@@ -113,33 +122,17 @@ export function DropView() {
 		historyRef.current = [];
 		setStrokes(0);
 		setMessage("");
+		setPreview(null);
 		setResult(null);
 		setNotice(null);
 	};
 
-	/** 変換から現在地への投稿までを 1 タップで行う */
-	const handleDrop = async () => {
-		const canvas = canvasRef.current;
-		if (!canvas || !position || busy || needsGroup) return;
+	/** 現在地にスタンプを置く */
+	const place = async (sticker: Sticker) => {
+		if (!position || busy) return;
 		setNotice(null);
+		setBusy("この場所に置いています…");
 		try {
-			const key = useAi ? style : "plain";
-			let sticker = stickerRef.current?.key === key ? stickerRef.current : null;
-			if (!sticker) {
-				if (useAi) {
-					setBusy("AIが変身させています…");
-					try {
-						const { image } = await stylizeSketch(sketchForAi(canvas), style);
-						sticker = { key, image: await stickerFromAi(image), fallback: false };
-					} catch {
-						sticker = { key, image: stickerFromSketch(canvas), fallback: true };
-					}
-				} else {
-					sticker = { key, image: stickerFromSketch(canvas), fallback: false };
-				}
-				stickerRef.current = sticker;
-			}
-			setBusy("この場所に置いています…");
 			const pin = await createDrop({
 				lat: position.lat,
 				lng: position.lng,
@@ -149,11 +142,42 @@ export function DropView() {
 				visibility,
 				friendCode: group?.code ?? "",
 			});
-			setResult({ id: pin.id, image: sticker.image, fallback: sticker.fallback });
+			setResult({
+				id: pin.id,
+				image: sticker.image,
+				fallback: sticker.fallback,
+				group: visibility === "friends" && group ? { name: group.name, code: group.code } : null,
+			});
+			setPreview(null);
 			upsertPin(pin);
 			collectItem({ ...pin, message: message.trim(), style, image: sticker.image });
 		} catch (error) {
 			setNotice(error instanceof Error ? error.message : "置けませんでした");
+		} finally {
+			setBusy(null);
+		}
+	};
+
+	/** AI オン: 仕上がりを見せる / AI オフ: 自分の絵そのものなのでそのまま置く */
+	const handleConvert = async () => {
+		const canvas = canvasRef.current;
+		if (!canvas || !position || busy || needsGroup) return;
+		setNotice(null);
+		if (!useAi) {
+			await place({ image: stickerFromSketch(canvas), fallback: false });
+			return;
+		}
+		setBusy("AIが変身させています…");
+		try {
+			const { image } = await stylizeSketch(sketchForAi(canvas), style);
+			setPreview({ image: await stickerFromAi(image), fallback: false });
+		} catch (error) {
+			if (preview) {
+				// もう1回に失敗しても、今の仕上がりは残す
+				setNotice(error instanceof Error ? error.message : "変身できませんでした");
+			} else {
+				setPreview({ image: stickerFromSketch(canvas), fallback: true });
+			}
 		} finally {
 			setBusy(null);
 		}
@@ -183,6 +207,19 @@ export function DropView() {
 						{result.fallback && "（AI変換できなかったので、白フチの簡易版で置きました）"}
 					</p>
 					<StampActions image={result.image} />
+					{result.group && (
+						<Button
+							variant="outline"
+							className="w-full"
+							onClick={() => {
+								const target = result.group;
+								if (target) void shareInvite(target).then((message) => message && setNotice(message));
+							}}
+						>
+							<Share2 className="h-4 w-4" />
+							「{result.group.name}」の仲間に知らせる
+						</Button>
+					)}
 					<div className="grid w-full grid-cols-3 gap-1.5">
 						<Button variant="outline" onClick={reset}>
 							もう1枚
@@ -197,9 +234,63 @@ export function DropView() {
 				</div>
 			)}
 
-			{/* 取り消したときに描き直さなくて済むよう、結果表示中は隠すだけにする */}
-			<div className={result ? "hidden" : "flex flex-col gap-2.5"}>
-				<div className="relative aspect-square w-full overflow-hidden rounded-2xl border-2 border-slate-200 bg-white">
+			{preview && !result && (
+				<div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+					<p className="text-sm font-bold text-slate-900">こんなふうに置けます</p>
+					<div
+						className="rounded-xl p-2"
+						style={{
+							backgroundColor: "#ffffff",
+							backgroundImage:
+								"linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)",
+							backgroundSize: "16px 16px",
+							backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+						}}
+					>
+						<img src={preview.image} alt="変身したスタンプ" className="w-64 max-w-full" />
+					</div>
+					{preview.fallback && (
+						<p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+							AI変換できなかったので、白フチだけの簡易版です
+						</p>
+					)}
+					{message.trim() && <p className="text-sm font-bold text-slate-800">{message.trim()}</p>}
+					<p className="text-xs text-slate-500">
+						{visibility === "public" ? "🌏 みんなに公開" : `🔑 「${group?.name}」のグループだけ`}
+						・今いる場所に置きます
+					</p>
+					<Button
+						size="lg"
+						className="h-13 w-full"
+						onClick={() => void place(preview)}
+						disabled={!position || busy !== null}
+					>
+						{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MapPin className="h-5 w-5" />}
+						{busy ?? "ここに置く"}
+					</Button>
+					<div className="grid w-full grid-cols-2 gap-1.5">
+						<Button
+							variant="outline"
+							onClick={() => void handleConvert()}
+							disabled={busy !== null}
+						>
+							<Sparkles className="h-4 w-4" />
+							もう1回変身
+						</Button>
+						<Button variant="outline" onClick={() => setPreview(null)} disabled={busy !== null}>
+							描き直す
+						</Button>
+					</div>
+				</div>
+			)}
+
+			{/* 取り消し・描き直しのときに消えないよう、確認中や結果表示中は隠すだけにする */}
+			<div className={result || preview ? "hidden" : "flex flex-col gap-2.5"}>
+				<div
+					className="relative mx-auto aspect-square w-full overflow-hidden rounded-2xl border-2 border-slate-200 bg-white"
+					// 小さい画面でも、置くボタンまで見える大きさに収める
+					style={{ maxWidth: "min(100%, 44dvh)" }}
+				>
 					<canvas
 						ref={canvasRef}
 						width={CANVAS_SIZE}
@@ -255,83 +346,103 @@ export function DropView() {
 					</div>
 				</div>
 
-				<label className="flex items-center justify-between rounded-xl bg-white px-3 py-2.5 cursor-pointer">
-					<span>
-						<span className="block text-sm font-bold text-slate-800">✨ AIで変身させる</span>
-						<span className="block text-xs text-slate-500">
-							{useAi ? "線画をスタイルに合わせて描き直します" : "描いた絵に白フチを付けるだけ"}
-						</span>
+				<button
+					type="button"
+					onClick={() => setOptionsOpen((open) => !open)}
+					aria-expanded={showOptions}
+					className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-left cursor-pointer"
+				>
+					<span className="text-xs font-semibold text-slate-500">仕上がり・公開範囲</span>
+					<span className="flex items-center gap-1 text-sm font-bold text-slate-800">
+						{useAi ? `${styleInfo.emoji} ${styleInfo.label}` : "✏️ そのまま"}
+						{" ・ "}
+						{visibility === "public" ? "🌏 公開" : `🔑 ${group?.name ?? "グループ"}`}
+						<ChevronDown
+							className={`h-4 w-4 text-slate-400 transition ${showOptions ? "rotate-180" : ""}`}
+						/>
 					</span>
-					<input
-						type="checkbox"
-						checked={useAi}
-						onChange={(e) => setDropPrefs({ dropUseAi: e.target.checked })}
-						className="h-5 w-5 accent-sky-500"
-					/>
-				</label>
+				</button>
+				{showOptions && (
+					<div className="flex flex-col gap-2.5 rounded-xl bg-slate-100/70 p-2.5">
+					<label className="flex items-center justify-between rounded-xl bg-white px-3 py-2.5 cursor-pointer">
+						<span>
+							<span className="block text-sm font-bold text-slate-800">✨ AIで変身させる</span>
+							<span className="block text-xs text-slate-500">
+								{useAi ? "線画をスタイルに合わせて描き直します" : "描いた絵に白フチを付けるだけ"}
+							</span>
+						</span>
+						<input
+							type="checkbox"
+							checked={useAi}
+							onChange={(e) => setDropPrefs({ dropUseAi: e.target.checked })}
+							className="h-5 w-5 accent-sky-500"
+						/>
+					</label>
 
-				{useAi && (
-					<div className="grid grid-cols-4 gap-1.5">
-						{STYLES.map((s) => (
-							<button
-								key={s.id}
-								type="button"
-								onClick={() => setDropPrefs({ dropStyle: s.id })}
-								className={`rounded-xl py-1.5 text-[11px] font-bold cursor-pointer ${
-									style === s.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
-								}`}
-							>
-								<span className="block text-lg">{s.emoji}</span>
-								{s.label}
-							</button>
-						))}
-					</div>
-				)}
-
-				<div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
-					{(
-						[
-							["public", "🌏 みんなに公開"],
-							["friends", "🔑 グループだけ"],
-						] as const
-					).map(([id, label]) => (
-						<button
-							key={id}
-							type="button"
-							onClick={() => setDropPrefs({ dropVisibility: id })}
-							className={`h-8 rounded-lg text-xs font-bold cursor-pointer ${
-								visibility === id ? "bg-white text-sky-600" : "text-slate-500"
-							}`}
-						>
-							{label}
-						</button>
-					))}
-				</div>
-				{visibility === "friends" &&
-					(groups.length === 0 ? (
-						<button
-							type="button"
-							onClick={() => setSettingsOpen(true)}
-							className="rounded-xl bg-amber-50 px-3 py-2.5 text-left text-xs font-semibold text-amber-800 cursor-pointer"
-						>
-							グループがありません。設定でグループのあいことばを作る →
-						</button>
-					) : (
-						<div className="flex flex-wrap gap-1.5">
-							{groups.map((g) => (
+					{useAi && (
+						<div className="grid grid-cols-4 gap-1.5">
+							{STYLES.map((s) => (
 								<button
-									key={g.id}
+									key={s.id}
 									type="button"
-									onClick={() => setDropPrefs({ activeGroupId: g.id })}
-									className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
-										group?.id === g.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
+									onClick={() => setDropPrefs({ dropStyle: s.id })}
+									className={`rounded-xl py-1.5 text-[11px] font-bold cursor-pointer ${
+										style === s.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
 									}`}
 								>
-									{g.name}
+									<span className="block text-lg">{s.emoji}</span>
+									{s.label}
 								</button>
 							))}
 						</div>
-					))}
+					)}
+
+					<div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
+						{(
+							[
+								["public", "🌏 みんなに公開"],
+								["friends", "🔑 グループだけ"],
+							] as const
+						).map(([id, label]) => (
+							<button
+								key={id}
+								type="button"
+								onClick={() => setDropPrefs({ dropVisibility: id })}
+								className={`h-8 rounded-lg text-xs font-bold cursor-pointer ${
+									visibility === id ? "bg-white text-sky-600" : "text-slate-500"
+								}`}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+					{visibility === "friends" &&
+						(groups.length === 0 ? (
+							<button
+								type="button"
+								onClick={() => setSettingsOpen(true)}
+								className="rounded-xl bg-amber-50 px-3 py-2.5 text-left text-xs font-semibold text-amber-800 cursor-pointer"
+							>
+								グループがありません。設定でグループのあいことばを作る →
+							</button>
+						) : (
+							<div className="flex flex-wrap gap-1.5">
+								{groups.map((g) => (
+									<button
+										key={g.id}
+										type="button"
+										onClick={() => setDropPrefs({ activeGroupId: g.id })}
+										className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
+											group?.id === g.id ? "bg-sky-500 text-white" : "bg-white text-slate-600"
+										}`}
+									>
+										{g.name}
+									</button>
+								))}
+							</div>
+						))}
+					</div>
+				)}
 				<input
 					type="text"
 					value={message}
@@ -341,15 +452,31 @@ export function DropView() {
 					className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-sky-400"
 				/>
 
-				<Button
-					size="lg"
-					onClick={() => void handleDrop()}
-					disabled={strokes === 0 || !position || busy !== null || needsGroup}
-					className="h-13"
-				>
-					{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MapPin className="h-5 w-5" />}
-					{busy ?? (position ? (useAi ? "変身させてここに置く" : "ここに置く") : "現在地を確認中…")}
-				</Button>
+				{/* 画面が低くても、置くボタンはいつも見える */}
+				<div className="sticky bottom-0 -mx-3 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent px-3 pb-2 pt-3">
+					<Button
+						size="lg"
+						onClick={() => void handleConvert()}
+						disabled={strokes === 0 || !position || busy !== null || needsGroup}
+						className="h-13 w-full"
+					>
+						{busy ? (
+							<Loader2 className="h-5 w-5 animate-spin" />
+						) : useAi ? (
+							<Sparkles className="h-5 w-5" />
+						) : (
+							<MapPin className="h-5 w-5" />
+						)}
+						{busy ??
+							(!position
+								? "現在地を確認中…"
+								: needsGroup
+									? "グループを作ってください"
+									: useAi
+										? "変身させてみる"
+										: "ここに置く")}
+					</Button>
+				</div>
 			</div>
 
 			{(notice ?? geoError) && (

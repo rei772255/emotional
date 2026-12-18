@@ -1,11 +1,15 @@
 import { useEffect } from "react";
 import { useSoraStore } from "@/store/useSoraStore";
 
-/** アプリ全体で 1 回だけ呼び、現在地をストアに入れ続ける */
-export function useGeolocationWatcher() {
+/**
+ * アプリ全体で 1 回だけ呼び、現在地をストアに入れ続ける。
+ * enabled が false の間は許可を求めない (初回の説明を読んでから求めるため)
+ */
+export function useGeolocationWatcher(enabled: boolean) {
 	const setGeo = useSoraStore((s) => s.setGeo);
 
 	useEffect(() => {
+		if (!enabled) return;
 		if (!navigator.geolocation || !window.isSecureContext) {
 			setGeo(null, "位置情報は HTTPS か localhost で開くと使えます");
 			return;
@@ -23,5 +27,5 @@ export function useGeolocationWatcher() {
 			{ enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
 		);
 		return () => navigator.geolocation.clearWatch(id);
-	}, [setGeo]);
+	}, [enabled, setGeo]);
 }

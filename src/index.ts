@@ -3,6 +3,7 @@ import {
 	FRIEND_CODE_MIN,
 	MAX_FRIEND_CODES,
 	MESSAGE_MAX,
+	normalizeFriendCode,
 	STYLES,
 	UNLOCK_RADIUS_M,
 	type StyleId,
@@ -49,7 +50,7 @@ async function sha256(text: string): Promise<string> {
 /** 合言葉は表記ゆれを吸収してからハッシュ化する。短すぎるものは無効 */
 async function friendHash(code: unknown): Promise<string | null> {
 	if (typeof code !== "string") return null;
-	const normalized = code.normalize("NFKC").trim().toLowerCase();
+	const normalized = normalizeFriendCode(code);
 	return normalized.length >= FRIEND_CODE_MIN ? sha256(`friend:${normalized}`) : null;
 }
 
