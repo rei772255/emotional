@@ -1,4 +1,4 @@
-import { ChevronLeft, Menu, Pencil } from "lucide-react";
+import { ChevronLeft, Pencil } from "lucide-react";
 import { useEffect } from "react";
 import { ArViewer } from "@/components/ArViewer";
 import { CollectionPanel } from "@/components/CollectionPanel";
@@ -27,7 +27,6 @@ export function App() {
 	const setSheetOpen = useSoraStore((s) => s.setSheetOpen);
 	const setActiveTab = useSoraStore((s) => s.setActiveTab);
 	const showMenu = useSoraStore((s) => s.showMenu);
-	const setSettingsOpen = useSoraStore((s) => s.setSettingsOpen);
 	const hydrateCollection = useSoraStore((s) => s.hydrateCollection);
 
 	const introSeen = useSoraStore((s) => s.introSeen);
@@ -39,15 +38,6 @@ export function App() {
 	return (
 		<div className="fixed inset-0 overflow-hidden bg-slate-100 text-slate-900">
 			<MapView />
-
-			<button
-				type="button"
-				aria-label="設定を開く"
-				onClick={() => setSettingsOpen(true)}
-				className="absolute right-3 top-[calc(12px+env(safe-area-inset-top))] z-20 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition active:scale-95 cursor-pointer"
-			>
-				<Menu className="h-5 w-5" />
-			</button>
 
 			<BottomSheet
 				open={sheetOpen}
