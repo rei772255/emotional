@@ -150,7 +150,10 @@ async function stylize(request: Request, env: Env) {
 		"prompt",
 		`Turn the rough doodle in image 0 into a polished, funny sticker. Style: ${style.prompt}. ` +
 			"Keep the composition and pose of the doodle. Single subject, centered, " +
-			"isolated on a plain pure white background, no text."
+			"isolated on a plain pure white background. " +
+			"If the doodle contains handwritten letters or words, keep exactly the same characters " +
+			"in the same place as large, bold, clearly legible lettering. " +
+			"Never translate, rewrite, add or remove any text."
 	);
 	form.append("width", "768");
 	form.append("height", "768");
