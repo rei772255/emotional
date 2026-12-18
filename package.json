@@ -9,7 +9,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.json && tsc -p test/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.worker.json && tsc -p test/tsconfig.json",
     "deploy": "npm run build && wrangler deploy",
     "start": "vite",
     "test": "vitest",
