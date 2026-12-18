@@ -10,14 +10,19 @@ import { useSoraStore } from "@/store/useSoraStore";
 /** 位置がこれだけ変わったら周辺を取り直す */
 const REFETCH_DISTANCE_M = 200;
 
-function pinIcon(emoji: string) {
+type PinState = "near" | "done" | "locked";
+
+function pinIcon(emoji: string, state: PinState) {
+	const cls = state === "near" ? " sora-pin-near" : state === "done" ? " sora-pin-done" : "";
 	return L.divIcon({
 		className: "",
-		html: `<div style="font-size:28px;line-height:32px;text-align:center">${emoji}</div>`,
-		iconSize: [32, 32],
-		iconAnchor: [16, 30],
+		html: `<div class="sora-pin${cls}">${emoji}</div>`,
+		iconSize: [40, 40],
+		iconAnchor: [20, 46],
 	});
 }
+
+const meIcon = L.divIcon({ className: "", html: '<div class="sora-me"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 
 /** 全画面の地図。ピンを押すと、近ければ開ける */
 export function MapView() {
@@ -49,11 +54,14 @@ export function MapView() {
 			[43.0621, 141.3544],
 			13
 		);
-		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+		L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+				maxZoom: 19,
+				subdomains: "abcd",
+			}).addTo(map);
 		// 下はメニューシートで隠れるので、著作権表示は左上に置く
 		L.control
 			.attribution({ position: "topleft", prefix: false })
-			.addAttribution("&copy; OpenStreetMap contributors")
+			.addAttribution("&copy; OpenStreetMap contributors &copy; CARTO")
 			.addTo(map);
 		pinLayerRef.current = L.layerGroup().addTo(map);
 		meLayerRef.current = L.layerGroup().addTo(map);
@@ -92,13 +100,16 @@ export function MapView() {
 			map.setView(here, 17);
 		}
 		layer.clearLayers();
-		L.circle(here, { radius: UNLOCK_RADIUS_M, weight: 1 }).addTo(layer);
-		L.circleMarker(here, {
-			radius: 7,
-			color: "#ffffff",
+		L.circle(here, {
+			radius: UNLOCK_RADIUS_M,
+			color: "#0ea5e9",
+			weight: 1.5,
+			dashArray: "6 6",
 			fillColor: "#0ea5e9",
-			fillOpacity: 1,
+			fillOpacity: 0.12,
+			interactive: false,
 		}).addTo(layer);
+		L.marker(here, { icon: meIcon, interactive: false, keyboard: false }).addTo(layer);
 		const last = fetchedAtRef.current;
 		if (!last || distanceMeters(last, position) > REFETCH_DISTANCE_M) void refresh(position);
 	}, [position, refresh]);
@@ -116,14 +127,10 @@ export function MapView() {
 		layer.clearLayers();
 		for (const pin of pins) {
 			const near = position !== null && distanceMeters(position, pin) <= UNLOCK_RADIUS_M;
-			const emoji = collection.some((c) => c.id === pin.id)
-				? "⭐"
-				: near
-					? "🎁"
-					: pin.visibility === "friends"
-						? "🔐"
-						: "🔒";
-			L.marker([pin.lat, pin.lng], { icon: pinIcon(emoji) })
+			const done = collection.some((c) => c.id === pin.id);
+			const emoji = done ? "⭐" : near ? "🎁" : pin.visibility === "friends" ? "🔐" : "🔒";
+			const state: PinState = done ? "done" : near ? "near" : "locked";
+			L.marker([pin.lat, pin.lng], { icon: pinIcon(emoji, state) })
 				.on("click", () => {
 					setSelected(pin);
 					setNotice(null);
@@ -167,13 +174,13 @@ export function MapView() {
 					mapRef.current?.setView([position.lat, position.lng], 17);
 					void refresh(position);
 				}}
-				className="absolute right-3 top-[calc(64px+env(safe-area-inset-top))] z-[1000] h-11 w-11 rounded-full shadow-md"
+				className="absolute right-3 top-[calc(12px+env(safe-area-inset-top))] z-[1000] h-11 w-11 rounded-full shadow-md"
 			>
 				<LocateFixed className="h-5 w-5" />
 			</Button>
 
 			{message && (
-				<p className="absolute left-3 right-16 top-[calc(12px+env(safe-area-inset-top))] z-[1000] rounded-xl bg-amber-50/95 px-3 py-2 text-xs text-amber-800 shadow-md">
+				<p className="absolute left-3 right-16 top-[calc(48px+env(safe-area-inset-top))] z-[1000] rounded-xl bg-amber-50/95 px-3 py-2 text-xs text-amber-800 shadow-md">
 					{message}
 				</p>
 			)}
