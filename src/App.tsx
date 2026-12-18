@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import { ArViewer } from "@/components/ArViewer";
 import { CollectionPanel } from "@/components/CollectionPanel";
 import { BottomSheet } from "@/components/BottomSheet";
-import { DrawStudioView } from "@/components/DrawStudioView";
 import { DropView } from "@/components/DropView";
 import { IntroDialog } from "@/components/IntroDialog";
 import { InviteDialog } from "@/components/InviteDialog";
@@ -19,7 +18,6 @@ const TITLES: Record<AppTab, string> = {
 	map: "メニュー",
 	drop: "落書きして置く",
 	collection: "コレクション",
-	studio: "空中描画",
 };
 
 export function App() {
@@ -89,8 +87,6 @@ export function App() {
 						{activeTab === "map" && <MenuPanel />}
 						{activeTab === "drop" && <DropView />}
 						{activeTab === "collection" && <CollectionPanel />}
-						{/* カメラを回し続けないよう、シートを閉じたら外す */}
-						{activeTab === "studio" && sheetOpen && <DrawStudioView />}
 					</div>
 				</div>
 			</BottomSheet>

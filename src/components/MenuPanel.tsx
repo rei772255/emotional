@@ -1,4 +1,4 @@
-import { ChevronRight, Pencil, Settings, Sparkles, Star } from "lucide-react";
+import { ChevronRight, Pencil, Settings, Star } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useSoraStore } from "@/store/useSoraStore";
 import type { AppTab } from "@/types/sora";
@@ -18,7 +18,6 @@ export function MenuPanel() {
 	}> = [
 		{ tab: "drop", label: "落書きして置く", note: "描いてAIで変身、今いる場所に", icon: Pencil, color: "bg-sky-500" },
 		{ tab: "collection", label: "コレクション", note: `${collectionCount}枚`, icon: Star, color: "bg-amber-400" },
-		{ tab: "studio", label: "空中描画", note: "カメラの前で指で描く", icon: Sparkles, color: "bg-violet-500" },
 	];
 
 	return (

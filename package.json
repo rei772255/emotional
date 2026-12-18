@@ -30,15 +30,12 @@
     "wrangler": "^4.173.1"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "^1.4.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "konva": "^10.14.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.93.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-konva": "^19.3.2",
     "tailwind-merge": "^3.7.3",
     "zustand": "^5.1.0"
   }

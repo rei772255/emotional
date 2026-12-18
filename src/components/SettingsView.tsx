@@ -1,4 +1,4 @@
-import { Camera, KeyRound, Plus, Share2, SlidersHorizontal, Trash2, User, X } from "lucide-react";
+import { Camera, KeyRound, Plus, Share2, Trash2, User, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/ui/button";
@@ -167,8 +167,6 @@ function GroupSection() {
 export function SettingsView() {
 	const profile = useSoraStore((s) => s.profile);
 	const updateProfile = useSoraStore((s) => s.updateProfile);
-	const settings = useSoraStore((s) => s.settings);
-	const updateSettings = useSoraStore((s) => s.updateSettings);
 	const setSettingsOpen = useSoraStore((s) => s.setSettingsOpen);
 	const fileRef = useRef<HTMLInputElement | null>(null);
 	const [photoError, setPhotoError] = useState<string | null>(null);
@@ -298,64 +296,6 @@ export function SettingsView() {
 					</Card>
 
 					<GroupSection />
-
-					<Card>
-						<CardHeader className="pb-2">
-							<div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-								<SlidersHorizontal className="h-4 w-4 text-sky-500" />
-								空中描画・表示
-							</div>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-3">
-							<label className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5 cursor-pointer">
-								<div>
-									<div className="text-sm font-semibold text-slate-800">カメラの左右反転（ミラー）</div>
-									<div className="text-xs text-slate-500">鏡のように自然な動きで描けます</div>
-								</div>
-								<input
-									type="checkbox"
-									checked={settings.mirrorCamera}
-									onChange={(e) => updateSettings({ mirrorCamera: e.target.checked })}
-									className="h-5 w-5 accent-sky-500"
-								/>
-							</label>
-
-							<label className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5 cursor-pointer">
-								<div>
-									<div className="text-sm font-semibold text-slate-800">手の骨格ガイド表示</div>
-									<div className="text-xs text-slate-500">認識した指のランドマークを重ねて表示</div>
-								</div>
-								<input
-									type="checkbox"
-									checked={settings.showHandSkeleton}
-									onChange={(e) => updateSettings({ showHandSkeleton: e.target.checked })}
-									className="h-5 w-5 accent-sky-500"
-								/>
-							</label>
-
-							<div className="rounded-xl bg-slate-50 px-3 py-2.5">
-								<div className="flex items-center justify-between text-sm font-semibold text-slate-800">
-									<span>手ブレ補正（スムージング）</span>
-									<span className="text-xs font-mono text-sky-600">
-										{Math.round(settings.smoothing * 100)}%
-									</span>
-								</div>
-								<input
-									type="range"
-									min={0.1}
-									max={0.75}
-									step={0.05}
-									value={settings.smoothing}
-									onChange={(e) => updateSettings({ smoothing: Number(e.target.value) })}
-									className="mt-2 w-full accent-sky-500"
-								/>
-								<div className="flex justify-between text-[11px] text-slate-400">
-									<span>きびきび</span>
-									<span>なめらか</span>
-								</div>
-							</div>
-						</CardContent>
-					</Card>
 				</div>
 			</div>
 		</div>
