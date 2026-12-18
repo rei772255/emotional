@@ -1,5 +1,6 @@
 import { ChevronLeft, Menu, Pencil } from "lucide-react";
 import { useEffect } from "react";
+import { ArViewer } from "@/components/ArViewer";
 import { CollectionPanel } from "@/components/CollectionPanel";
 import { BottomSheet } from "@/components/BottomSheet";
 import { DrawStudioView } from "@/components/DrawStudioView";
@@ -96,6 +97,7 @@ export function App() {
 
 			{settingsOpen && <SettingsView />}
 			<StampDialog />
+			<ArViewer />
 			<IntroDialog />
 			<InviteDialog />
 		</div>

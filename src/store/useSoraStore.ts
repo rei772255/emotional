@@ -74,6 +74,9 @@ interface SoraState {
 	collectItem: (item: UnlockedDrop) => void;
 	discardItem: (id: string) => void;
 	openedDrop: UnlockedDrop | null;
+	/** カメラ越しに浮かべているスタンプ */
+	arStamp: { image: string; message: string; motion: boolean } | null;
+	setArStamp: (ar: { image: string; message: string; motion: boolean } | null) => void;
 	setOpenedDrop: (item: UnlockedDrop | null) => void;
 
 	// グループのあいことば (persisted)
@@ -201,6 +204,8 @@ export const useSoraStore = create<SoraState>()(
 				}));
 				void deleteCollectionItem(id).catch(() => {});
 			},
+			arStamp: null,
+			setArStamp: (arStamp) => set({ arStamp }),
 			openedDrop: null,
 			setOpenedDrop: (openedDrop) => set({ openedDrop }),
 
