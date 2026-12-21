@@ -1,6 +1,5 @@
 import { ChevronDown, Loader2, MapPin, RotateCcw, Share2, Sparkles, Undo2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { ArButton } from "@/components/ArButton";
 import { StampActions } from "@/components/StampActions";
 import { Button } from "@/components/ui/button";
 import { createDrop, deleteDrop, stylizeSketch } from "@/lib/dropApi";
@@ -230,7 +229,6 @@ export function DropView() {
 						{UNLOCK_RADIUS_M}m以内に来た人だけが見られます
 						{result.fallback && "（AI変換できなかったので、白フチの簡易版で置きました）"}
 					</p>
-					<ArButton image={result.image} message={message.trim()} />
 					<StampActions image={result.image} />
 					{result.group && (
 						<Button

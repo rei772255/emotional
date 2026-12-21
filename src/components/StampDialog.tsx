@@ -1,5 +1,4 @@
 import { Trash2, X } from "lucide-react";
-import { ArButton } from "@/components/ArButton";
 import { StampActions } from "@/components/StampActions";
 import { Button } from "@/components/ui/button";
 import { deleteDrop } from "@/lib/dropApi";
@@ -51,7 +50,6 @@ export function StampDialog() {
 				</div>
 				<img src={item.image} alt="スタンプ" className="w-64 max-w-full" />
 				{item.message && <p className="text-sm font-bold text-slate-900">{item.message}</p>}
-				<ArButton image={item.image} message={item.message} />
 				<StampActions image={item.image} />
 			</div>
 		</div>
