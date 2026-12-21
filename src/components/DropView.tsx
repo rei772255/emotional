@@ -5,6 +5,7 @@ import { StampActions } from "@/components/StampActions";
 import { Button } from "@/components/ui/button";
 import { createDrop, deleteDrop, stylizeSketch } from "@/lib/dropApi";
 import { shareInvite } from "@/lib/invite";
+import { PRESET_STAMPS, stampDataUrl } from "@/lib/presetStamps";
 import { sketchForAi, stickerFromAi, stickerFromSketch } from "@/lib/sticker";
 import { MESSAGE_MAX, STYLES, UNLOCK_RADIUS_M } from "@/shared/drops";
 import { useSoraStore } from "@/store/useSoraStore";
@@ -38,6 +39,10 @@ export function DropView() {
 	/** AI 変換の仕上がり。確認してから置く */
 	const [preview, setPreview] = useState<Sticker | null>(null);
 	const [result, setResult] = useState<Result | null>(null);
+	/** 既成スタンプの一覧を開いている */
+	const [pickerOpen, setPickerOpen] = useState(false);
+	/** 確認中のスタンプが既成スタンプ (AI の「もう1回」は出さない) */
+	const [fromStamp, setFromStamp] = useState(false);
 
 	const style = useSoraStore((s) => s.dropStyle);
 	const useAi = useSoraStore((s) => s.dropUseAi);
@@ -122,6 +127,27 @@ export function DropView() {
 		setPreview(null);
 		setResult(null);
 		setNotice(null);
+		setFromStamp(false);
+		setPickerOpen(false);
+	};
+
+	/** 既成スタンプを選んだら、描かずにそのまま公開範囲の画面へ */
+	const pickStamp = async (url: string) => {
+		if (busy) return;
+		setNotice(null);
+		try {
+			setPreview({ image: await stampDataUrl(url), fallback: false });
+			setFromStamp(true);
+			setPickerOpen(false);
+		} catch (error) {
+			setNotice(error instanceof Error ? error.message : "スタンプを読み込めませんでした");
+		}
+	};
+
+	const backFromPreview = () => {
+		setPreview(null);
+		if (fromStamp) setPickerOpen(true);
+		setFromStamp(false);
 	};
 
 	/** 現在地にスタンプを置く */
@@ -146,6 +172,7 @@ export function DropView() {
 				group: visibility === "friends" && group ? { name: group.name, code: group.code } : null,
 			});
 			setPreview(null);
+			setFromStamp(false);
 			upsertPin(pin);
 			collectItem({ ...pin, message: message.trim(), style, image: sticker.image });
 		} catch (error) {
@@ -245,7 +272,7 @@ export function DropView() {
 							backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
 						}}
 					>
-						<img src={preview.image} alt="変身したスタンプ" className="w-64 max-w-full" />
+						<img src={preview.image} alt="置くスタンプ" className="w-64 max-w-full" />
 					</div>
 					{preview.fallback && (
 						<p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
@@ -309,22 +336,54 @@ export function DropView() {
 						{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MapPin className="h-5 w-5" />}
 						{busy ?? (needsGroup ? "グループを選んでください" : "今いる場所に置く")}
 					</Button>
-					<div className={`grid w-full gap-1.5 ${useAi ? "grid-cols-2" : "grid-cols-1"}`}>
-						{useAi && (
+					<div className={`grid w-full gap-1.5 ${useAi && !fromStamp ? "grid-cols-2" : "grid-cols-1"}`}>
+						{useAi && !fromStamp && (
 							<Button variant="outline" onClick={() => void handleConvert()} disabled={busy !== null}>
 								<Sparkles className="h-4 w-4" />
 								もう1回変身
 							</Button>
 						)}
-						<Button variant="outline" onClick={() => setPreview(null)} disabled={busy !== null}>
-							{useAi ? "描き直す" : "戻る"}
+						<Button variant="outline" onClick={backFromPreview} disabled={busy !== null}>
+							{fromStamp ? "ほかのスタンプ" : useAi ? "描き直す" : "戻る"}
 						</Button>
 					</div>
 				</div>
 			)}
 
+			{pickerOpen && !preview && !result && (
+				<div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+					<div className="flex items-center justify-between">
+						<p className="text-sm font-bold text-slate-900">スタンプを選ぶ</p>
+						<Button size="sm" variant="ghost" onClick={() => setPickerOpen(false)}>
+							描くにもどる
+						</Button>
+					</div>
+					<div className="grid grid-cols-5 gap-2">
+						{PRESET_STAMPS.map((stamp) => (
+							<button
+								key={stamp.id}
+								type="button"
+								aria-label={`スタンプ ${stamp.id}`}
+								onClick={() => void pickStamp(stamp.url)}
+								className="aspect-square rounded-xl bg-slate-50 p-1 transition active:scale-90 cursor-pointer"
+							>
+								<img src={stamp.url} alt="" loading="lazy" className="h-full w-full object-contain" />
+							</button>
+						))}
+					</div>
+					<input
+						type="text"
+						value={message}
+						onChange={(e) => setMessage(e.target.value)}
+						placeholder="ひとこと（なくてもOK）"
+						maxLength={MESSAGE_MAX}
+						className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-sky-400"
+					/>
+				</div>
+			)}
+
 			{/* 取り消し・描き直しのときに消えないよう、確認中や結果表示中は隠すだけにする */}
-			<div className={result || preview ? "hidden" : "flex flex-col gap-2.5"}>
+			<div className={result || preview || pickerOpen ? "hidden" : "flex flex-col gap-2.5"}>
 				<div
 					className="relative mx-auto aspect-square w-full overflow-hidden rounded-2xl border-2 border-slate-200 bg-white"
 					// 小さい画面でも、置くボタンまで見える大きさに収める
@@ -362,6 +421,17 @@ export function DropView() {
 								style={{ backgroundColor: c }}
 							/>
 						))}
+						<span className="mx-0.5 w-px self-stretch bg-slate-200" />
+						<button
+							type="button"
+							aria-label="既成スタンプから選ぶ"
+							title="既成スタンプから選ぶ"
+							onClick={() => setPickerOpen(true)}
+							disabled={busy !== null}
+							className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-50 text-base ring-1 ring-amber-300 cursor-pointer"
+						>
+							😀
+						</button>
 					</div>
 					<div className="flex gap-1">
 						<Button
